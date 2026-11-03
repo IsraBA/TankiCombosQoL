@@ -26,35 +26,15 @@
       if (I.idToString(d[DF.baseItemId]) === base) return true;   // כבר טעון
     }
 
-    if (!I.deviceLoadProto) {
-      if (!D.deviceLoadClass || !D.deviceLoadFields || !I.latestState) return false;
-      const F = D.deviceLoadFields;
-      const sampleId = ownerRaw[IF.id];
-      const Ctor = I.resolveActionCtor(D.deviceLoadClass, (C) => {
-        if (C.length !== 1) return false;
-        const p = new C(sampleId);
-        return p[F.itemId] === sampleId;
-      });
-      if (!Ctor) return false;
-      I.deviceLoadProto = Ctor.prototype;
-    }
-    const si = I.findStore();
-    if (!si) return false;
-
     // המזהה הגולמי (Long) של משפחת הפריט — לא המחרוזת
     const mod = ownerRaw[IF.modification];
     const MF = D.modificationFields;
     const rawBase = (mod != null && MF && mod[MF.baseItemId] != null)
       ? mod[MF.baseItemId] : ownerRaw[IF.id];
 
-    try {
-      si.store[si.dispatch](I.buildAction(I.deviceLoadProto, [rawBase]));
-      NS.debug.catalogRequests++;
-      return true;
-    } catch (e) {
-      NS.debug.lastError = String(e);
-      return false;
-    }
+    const r = I.send('deviceLoad', [rawBase]);
+    if (r.ok) NS.debug.catalogRequests++;
+    return r.ok;
   };
 
   // ממתין למה שהמשחק טוען ממילא, עם תקרה ובלי לשגר כלום.

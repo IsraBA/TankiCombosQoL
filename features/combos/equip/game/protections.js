@@ -8,53 +8,6 @@
   const NS = (window.__CMB = window.__CMB || {});
   const I = (NS.internals = NS.internals || {});
 
-  // פריט הגנה כלשהו, לאימות הבנאים
-  function sampleResistance() {
-    if (!I.latestState) return null;
-    const F = I.D.itemFields;
-    for (const it of I.collect(I.latestState).items) {
-      if (I.enumName(it[F.category]) === 'RESISTANCE_MODULE') return it;
-    }
-    return null;
-  }
-
-  // המשחק מרכיב דרך thunk שמסיר ואז מחיל; אנחנו משגרים את שתי הנמוכות,
-  // כי רק הן מנויות ולכן ניתנות לאיתור בזמן ריצה לפי שם.
-  function resolveResistProtos() {
-    if (I.resistApplyProto && I.resistUnmountProto) return true;
-    const D = I.D;
-    const sample = sampleResistance();
-    if (!sample) return false;
-
-    if (!I.resistApplyProto && D.resistApplyClass && D.resistApplyFields) {
-      const F = D.resistApplyFields;
-      // המופע הזה נבנה לאימות בלבד ולעולם לא משוגר
-      const Ctor = I.resolveActionCtor(D.resistApplyClass, (C) => {
-        if (C.length !== 3) return false;
-        const p = new C(sample, 3, false);
-        return p[F.resistance] === sample && p[F.index] === 3 &&
-               p[F.needServerMount] === false;
-      });
-      if (Ctor) {
-        I.resistApplyProto = Ctor.prototype;
-        NS.debug.resistApplyResolved = true;
-      }
-    }
-    if (!I.resistUnmountProto && D.resistUnmountClass && D.resistUnmountFields) {
-      const F = D.resistUnmountFields;
-      const Ctor = I.resolveActionCtor(D.resistUnmountClass, (C) => {
-        if (C.length !== 2) return false;
-        const p = new C(sample, false);
-        return p[F.resistance] === sample && p[F.needServerUnmount] === false;
-      });
-      if (Ctor) {
-        I.resistUnmountProto = Ctor.prototype;
-        NS.debug.resistUnmountResolved = true;
-      }
-    }
-    return !!(I.resistApplyProto && I.resistUnmountProto);
-  }
-
   // 4 החריצים לפי mountIndex (null בריק). מקבל תוצאת collect קיימת.
   I.currentProtectionSlots = function (found) {
     const slots = [null, null, null, null];
@@ -69,36 +22,17 @@
     return slots;
   };
 
+  // המשחק מרכיב דרך thunk שמסיר ואז מחיל; אנחנו משגרים את שתי הנמוכות
   I.unmountProtection = function (rawItem) {
-    if (!resolveResistProtos() || !I.resistUnmountProto) {
-      return { ok: false, error: 'resistance unmount action not available' };
-    }
-    const si = I.findStore();
-    if (!si) return { ok: false, error: 'could not reach the game store' };
-    try {
-      si.store[si.dispatch](I.buildAction(I.resistUnmountProto, [rawItem, true]));
-      NS.debug.resistUnmountsSent++;
-      return { ok: true };
-    } catch (e) {
-      NS.debug.lastError = String(e);
-      return { ok: false, error: String(e) };
-    }
+    const r = I.send('resistUnmount', [rawItem, true]);
+    if (r.ok) NS.debug.resistUnmountsSent++;
+    return r;
   };
 
   I.mountProtection = function (rawItem, index) {
-    if (!resolveResistProtos() || !I.resistApplyProto) {
-      return { ok: false, error: 'resistance mount action not available' };
-    }
-    const si = I.findStore();
-    if (!si) return { ok: false, error: 'could not reach the game store' };
-    try {
-      si.store[si.dispatch](I.buildAction(I.resistApplyProto, [rawItem, index, true]));
-      NS.debug.resistMountsSent++;
-      return { ok: true };
-    } catch (e) {
-      NS.debug.lastError = String(e);
-      return { ok: false, error: String(e) };
-    }
+    const r = I.send('resistApply', [rawItem, index, true]);
+    if (r.ok) NS.debug.resistMountsSent++;
+    return r;
   };
 
   // מחיל מצב מלא של 4 חריצים (מזהים או null).

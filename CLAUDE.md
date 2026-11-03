@@ -13,7 +13,7 @@ A Chrome extension (Manifest V3) of quality-of-life tools for
 
 Combos and the translator are almost completely independent: different screens,
 different JS worlds, different storage areas. They share only what is in
-`shared/`: the UI components, and `bundle.js`, the one pipeline every feature's
+`shared/`: the UI components, `game/kotlin.js` (the Kotlin export tables, in MAIN), and `bundle.js`, the one pipeline every feature's
 discovery runs on. Keep it that way — a new feature is a new folder under
 `features/`, not additions to an existing one. Two deliberate exceptions, both
 one-way: the advisor equips through combos' own path rather than reimplement it,
@@ -105,7 +105,7 @@ says exactly which one that is. Do not load them all.
 ├── docs/                  # PACKAGING.md, PRIVACY.md, STORE.md
 ├── build/make-zip.ps1     # builds the store zip
 ├── build/harnesses/       # the offline checks — plain `node <file>.js`
-├── shared/                # bundle.js (every discovery's fetch + cache), icons.js, components
+├── shared/                # bundle.js (every discovery's fetch + cache), game/kotlin.js ($_$ tables), icons.js, components
 ├── features/combos/       # the combos feature — one folder per flow stage
 ├── features/advisor/      # recommended protections — recon / model / view
 ├── features/hud/          # the battle HUD editor — discovery / capture / apply / dom / editor

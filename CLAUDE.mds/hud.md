@@ -38,7 +38,6 @@ features/hud/
 ├── capture/game/             [MAIN] hold the game's live HUD
 │   ├── names.js              #   the names MAIN needs (no values until discovery) + role → element; applyGame()
 │   ├── trap.js               #   the Object.prototype trap + a tiny event bus
-│   ├── modules.js            #   every Kotlin module's $_$ export table, as the bundle runs
 │   ├── settings.js           #   BattleSettings + the hud service: layout & UI scale
 │   ├── root.js               #   the HUD root; records who added each element
 │   ├── groups.js             #   nodes → elements, including the supply-row split
@@ -730,11 +729,11 @@ whole function, up to 120 characters). All 12 builds, ~40 ms.
 **MAIN takes the functions from the module tables.** They are module-scoped:
 nothing reachable from the page holds them until the game itself navigates
 there. But every Kotlin module ends with `t.$_$=t.$_$||{}` on its webpack
-`exports`, and `capture/game/modules.js` keeps each table as it is created (an
+`exports`, and `shared/game/kotlin.js` keeps each table as it is created (an
 `Object.prototype` setter on `$_$` — a compiler name, armed before any discovery;
 architecture.md → "Names come only from the bundle"). `navigate.js` takes, for
 each entry, the value at its key whose `Function.prototype.toString` starts with
-its head: keys repeat across the ~60 module tables (the store holder's `u` is
+its head (`TankiQoL.Kotlin.find`, shared with combos): keys repeat across the ~60 module tables (the store holder's `u` is
 in half of them), the head is unique
 in the bundle (`test_hud_builds.js` checks that on every build). Both actions are
 built before either is sent — half a navigation is worse than none.

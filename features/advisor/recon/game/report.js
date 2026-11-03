@@ -142,14 +142,15 @@
   // ---- בניית השחקנים ----
 
   // ה-roster נבנה מחדש בכל שינוי, ולכן רפרנס זהה = תוכן זהה
-  let uCache = { roster: null, gstate: null, users: null };
+  let uCache = { roster: null, gstate: null, self: null, users: null };
 
   I.buildUsers = function () {
     const o = I.roster;
     if (!o) return [];
     const g = I.garageCol();
     const gstate = g ? g.state : null;
-    if (uCache.roster === o && uCache.gstate === gstate) return uCache.users;
+    const selfId = I.self();
+    if (uCache.roster === o && uCache.gstate === gstate && uCache.self === selfId) return uCache.users;
 
     const m = I.fieldMap(o);
     if (!m) return [];
@@ -164,14 +165,14 @@
     const res = km('tankResistance');
     const online = new Set(I.parseList(I.cell(o[m.onlineUsers])));
 
-    const selfTeam = I.selfId != null ? teams[I.selfId] : null;
+    const selfTeam = selfId != null ? teams[selfId] : null;
     const users = [];
     for (const id of Object.keys(uids)) {
       const st = stats[id] || '';
       // tankInfo מתרוקן זמנית (מוות, מוסך) — נופלים ל-cache
       const t = tank[id] || (I.tankCache || {})[id] || '';
       const rs = res[id] != null ? res[id] : (I.resCache || {})[id];
-      const me = id === I.selfId;
+      const me = id === selfId;
       let enemy = null;
       if (selfTeam === 'NONE') enemy = !me;
       else if (selfTeam) enemy = teams[id] !== selfTeam;
@@ -199,7 +200,7 @@
         resistances: resistances(rs),
       });
     }
-    uCache = { roster: o, gstate, users };
+    uCache = { roster: o, gstate, self: selfId, users };
     return users;
   };
 

@@ -122,5 +122,24 @@ run(`
 ok("a field owned by a foreign trap is left alone",
   run("__ADV.debug.skipped") === 1 && !run("__ADV.internals.armed.has('foreign_1')"));
 
+// --- המשתמש נבנה בהתחברות, לפני שהמלכודת שלו נדרכה: נקרא מה-store ---
+run(`
+  globalThis.__userOf = function (id) {
+    const proto = {};
+    proto.toString = new Function('return "User(id="+this.ui_1+", uid="+this.un_1+")"');
+    const o = Object.create(proto);
+    o.ui_1 = id; o.un_1 = 'me';
+    return o;
+  };
+  globalThis.__root = null;
+  window.__CMB = { internals: { rootState: () => __root } };
+`);
+ok("no store yet: nobody is 'me', and nothing throws", run("__ADV.internals.self()") === null);
+run(`__root = { garage: {}, user: __userOf('0') };`);
+ok("the logged-out placeholder user ('0') is not taken for me", run("__ADV.internals.self()") === null);
+run(`__root = { garage: {}, user: __userOf('4242') };`);
+ok("a user the trap never saw is read out of the store's root state", run("__ADV.internals.self()") === "4242");
+ok("…and kept, as if it had been trapped", run("__ADV.internals.selfId") === "4242");
+
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nall checks passed");
 process.exit(failures ? 1 : 0);

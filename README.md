@@ -5,7 +5,7 @@
 
   **Quality-of-life browser extension for Tanki Online**
 
-  [![Version](https://img.shields.io/badge/version-5.1-blue.svg)](manifest.json)
+  [![Version](https://img.shields.io/badge/version-5.2-blue.svg)](manifest.json)
   [![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)](manifest.json)
 
 </div>
@@ -170,7 +170,7 @@ each piece where you want it.
 
 **[➜ Install from the Chrome Web Store](https://chromewebstore.google.com/detail/tanki-online-combo-manage/aodkeckgccekmgmeddikfjgfnomalacm)**
 
-> **Updating from an older version?** v5.1 asks for **no new permissions** (nor
+> **Updating from an older version?** v5.2 asks for **no new permissions** (nor
 > did v4.0, v4.1 or v5.0), so nothing needs re-approving. (If you are coming from before v3.0, that release
 > added chat translation and did need permission for the translation service —
 > Chrome disables an extension until such a permission is approved. Click the
@@ -451,6 +451,11 @@ least one non-English game locale if you touched UI or selectors.
 ---
 
 ### Version history
+
+**v5.2** — Equipping a combo works natively from the very first load, even right
+after a game update, instead of sometimes walking the garage UI until a
+reload; the recommended protections no longer break along with it. No new
+permissions.
 
 **v5.1** — Until the HUD editor has been opened once, yellow dots and a small
 banner in the combos tab point the way to it. No new permissions.

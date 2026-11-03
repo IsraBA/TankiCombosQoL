@@ -1,31 +1,9 @@
 // מריץ את קבצי garage/ המשוגרים בתוך sandbox ומאמת את מסלול הקריאה:
 // readCombo, readIndex, וההודעות שנכנסות דרך הגשר.
 
-const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
-const BASE =
-  "c:/Users/User/Documents/programming/Tanki Extensions/Combos Extension/TankiCombosQoL/features/combos/";
-// כל קבצי עולם MAIN, בסדר הטעינה של ה-manifest
-const FILES = [
-  "discovery/game/names.js",
-  "capture/game/kotlin.js",
-  "capture/game/collect.js",
-  "capture/game/capture.js",
-  "equip/game/store.js",
-  "equip/game/mount.js",
-  "equip/game/protections.js",
-  "equip/game/devices.js",
-  "equip/game/device_catalog.js",
-  "equip/game/skins.js",
-  "equip/game/cooldown.js",
-  "randomizer/game/draw.js",
-  "save/game/read.js",
-  "equip/game/apply.js",
-  "bridge/game/bridge_main.js",
-  "discovery/game/boot.js",
-];
+const FS = require("./fake_store");
 
 const posted = [];
 const listeners = [];
@@ -40,14 +18,11 @@ vm.runInContext(
 `,
   ctx,
 );
-for (const f of FILES) {
-  vm.runInContext(fs.readFileSync(BASE + f, "utf8"), ctx, {
-    filename: f.split("/").pop(),
-  });
-}
+FS.load(vm, ctx);
+vm.runInContext(FS.SOURCE, ctx);
 
 // ---- לפני הגילוי: אין שמות, אין מלכודות, ותשובה מיידית ----
-const NAMES = require("./game_names").garage();
+const NAMES = FS.names(require("./game_names").garage());
 const trapsBefore = vm.runInContext(
   "Object.getOwnPropertyNames(Object.prototype).filter((k) => /_1$/.test(k))", ctx);
 vm.runInContext(`
@@ -59,19 +34,13 @@ vm.runInContext(`
 const earlyReply = vm.runInContext("__posted.find((m) => m.action === 'comboResult')", ctx);
 const namesBefore = vm.runInContext("__CMB.names()", ctx);
 
-// השמות מגיעים כמו מ-detect.js
-vm.runInContext(`
-  __listeners.forEach((fn) => fn({
-    source: window,
-    data: { __cmb: true, dir: 'i2m', action: 'garageConstants', payload: ${JSON.stringify(NAMES)} },
-  }));
-`, ctx);
-
-// מצב משחק מזויף, נבנה בתוך ה-sandbox כדי שה-trap יירה
+// הבאג שזה נועד לסגור: המשחק בונה את ה-store ואת המוסך **לפני** שהשמות
+// מגיעים (טעינה ראשונה של באנדל חדש). אחר כך אין שום פעולה של המשחק.
 vm.runInContext(
   `
 (function () {
-  const S = __CMB.names();
+  const S = ${JSON.stringify(NAMES)};
+  globalThis.__game = __fakeGame(S);
   const SF = S.stateFields, IF = S.itemFields, DF = S.deviceFields;
   const MF = S.modificationFields, UF = S.upgradeFields;
 
@@ -127,13 +96,21 @@ vm.runInContext(
   for (const f of Object.values(SF)) state[f] = null;
   state[SF.items] = items;
   state[SF.devices] = { list: devices };
-  delete state[S.trapField];
-  state[S.trapField] = 1;            // <-- מפעיל את המלכודת
+  __game.root.garage = state;
   globalThis.__state = state;
 })();
 `,
   ctx,
 );
+const storeBeforeNames = vm.runInContext("__CMB.internals.latestState", ctx);
+
+// השמות מגיעים כמו מ-detect.js, הרבה אחרי
+vm.runInContext(`
+  __listeners.forEach((fn) => fn({
+    source: window,
+    data: { __cmb: true, dir: 'i2m', action: 'garageConstants', payload: ${JSON.stringify(NAMES)} },
+  }));
+`, ctx);
 
 let pass = 0,
   fail = 0;
@@ -152,8 +129,15 @@ check("…and no trap on Object.prototype", trapsBefore.length === 0);
 check("a request before discovery is answered at once, as a failure",
   !!earlyReply && earlyReply.payload.id === 5 && earlyReply.payload.ok === false);
 
+check("before the names nothing is read, though the game already built it", storeBeforeNames == null);
+check("…and the only trap armed is the compiler's $_$, no game name",
+  vm.runInContext("Object.getOwnPropertyNames(Object.prototype).filter((k) => k !== '__proto__' && Object.getOwnPropertyDescriptor(Object.prototype, k).set).join()", ctx) === "$_$");
+check("names that arrive late still find the state the game built before them",
+  vm.runInContext("__CMB.state() === __state", ctx));
+check("…through the store, not a trap", vm.runInContext("__CMB.debug.storeReached", ctx) === true);
+
 const read = vm.runInContext("__CMB.read()", ctx);
-check("state captured, read ok", read.ok === true);
+check("state read ok", read.ok === true);
 check(
   "turret resolved",
   read.combo.turret && read.combo.turret.name === "Firebird",
@@ -235,44 +219,51 @@ check(
   replies.some((m) => m.action === "ready"),
 );
 
-// ---- שמות חדשים (מטמון ישן שהתחדש) מחליפים את הקודמים ----
-// ההצלבה: שדה ה-state החדש הוא שם ה-proxy הקודם
+// ---- ה-state אימוטבילי: כל גרסה חדשה נקראת מיד, בלי פעולה שלנו ----
 vm.runInContext(
   `
-  globalThis.__firstN = JSON.parse(JSON.stringify(__CMB.names()));
-  const next = JSON.parse(JSON.stringify(__firstN));
-  next.trapField = __firstN.proxyTrapField;
-  next.proxyTrapField = 'zz9_1';
+  globalThis.__state2 = Object.assign({}, __state);
+  __game.root.garage = __state2;
+`,
+  ctx,
+);
+check("a new garage state is the one read, at once", vm.runInContext("__CMB.state() === __state2", ctx));
+vm.runInContext(
+  `
+  globalThis.__state3 = Object.assign({}, __state);
+  __game.store[__CMB.names().store.state] = { other: 1, renamed: __state3 };
+`,
+  ctx,
+);
+check("…and so is a whole new root, wherever the garage sits in it",
+  vm.runInContext("__CMB.state() === __state3", ctx));
+
+// שמות חדשים (מטמון ישן שהתחדש) — שום דבר לא נתקע על הישנים
+vm.runInContext(
+  `
   __listeners.forEach((fn) => fn({
     source: window,
-    data: { __cmb: true, dir: 'i2m', action: 'garageConstants', payload: next },
+    data: { __cmb: true, dir: 'i2m', action: 'garageConstants', payload: JSON.parse(JSON.stringify(__CMB.names())) },
   }));
 `,
   ctx,
 );
-check(
-  "a trap the new names dropped is off Object.prototype",
-  vm.runInContext("!Object.getOwnPropertyDescriptor(Object.prototype, __firstN.trapField)", ctx),
-);
-check(
-  "…and the new names are armed",
-  vm.runInContext("!!Object.getOwnPropertyDescriptor(Object.prototype, 'zz9_1')", ctx),
-);
-const capturesBefore = vm.runInContext("__CMB.debug.captures", ctx);
-vm.runInContext(
-  `
-  const st = {};
-  for (const f of Object.values(__CMB.names().stateFields)) st[f] = null;
-  st[__firstN.proxyTrapField] = 1;   // שם ה-proxy הקודם, עכשיו שדה ה-state
-  globalThis.__state2 = st;
-`,
-  ctx,
-);
-check(
-  "a state on a field armed before for another role is still captured",
-  vm.runInContext("__CMB.debug.captures", ctx) === capturesBefore + 1 &&
-    vm.runInContext("__CMB.state() === __state2", ctx),
-);
+check("newer names read the same live state", vm.runInContext("__CMB.state() === __state3", ctx));
+
+// לפני שהמשחק בנה את ה-store: ה-lateinit זורק, ואנחנו רק עונים "אין"
+vm.runInContext("__game.holder[__game.field] = null; __posted.length = 0;", ctx);
+check("no store yet: no state, and nothing throws", vm.runInContext("__CMB.state()", ctx) === null);
+vm.runInContext(`
+  __listeners.forEach((fn) => fn({
+    source: window,
+    data: { __cmb: true, dir: 'i2m', action: 'readIndex', payload: { id: 88 } },
+  }));
+`, ctx);
+const noStore = vm.runInContext("__posted.find((m) => m.action === 'indexResult')", ctx);
+check("…and a request is still answered, as a failure",
+  !!noStore && noStore.payload.id === 88 && noStore.payload.ok === false);
+vm.runInContext("__game.holder[__game.field] = __game.store;", ctx);
+check("once it exists it is found, no reload", vm.runInContext("__CMB.state() === __state3", ctx));
 
 console.log("");
 console.log(fail ? `${fail} FAILED, ${pass} passed` : "all checks passed");

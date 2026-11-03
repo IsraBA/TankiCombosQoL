@@ -63,6 +63,14 @@ four trap fields depend on the build — and since build f1de53fa broke them
   `__adv`/`advisorFields` message, again on MAIN's `ready`.
 - `probe.js` [MAIN] has no names of its own: it arms nothing until discovery
   sends the four fields. `__ADV.debug.discovered` says they arrived.
+- **`User` is also pulled.** It is built at login, possibly before the names
+  arrive, and may not be rebuilt for a whole battle — without it nobody is "me"
+  and allies' turrets count as threats. So `I.self()` falls back to the store:
+  it reads the root state through `__CMB.internals.rootState()` (combos'
+  `garage-native.md` → "Reaching the store") and takes the child whose class
+  `toString` is `"User(`. The battle slices stay trapped: they are rebuilt
+  constantly in battle, and the `tankInfo` cache needs every version, not only
+  the one current when the garage asks.
 
 **One trapped field may carry several markers, and that is load-bearing.**
 `I.armed` maps field → the markers listening on it, because discovery can hand

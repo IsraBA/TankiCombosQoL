@@ -136,10 +136,16 @@ the bundle".
   "go" button: two dispatches). A click walk through the UI is slow, visible and
   breaks on every layout change.
 - **A function no live object holds is still reachable** through its module's
-  Kotlin export table (`$_$`, collected by `hud/capture/game/modules.js`).
+  Kotlin export table (`$_$`, collected by `shared/game/kotlin.js`, found with
+  `TankiQoL.Kotlin.find`). So is a live object the game keeps on an exported
+  holder — combos' store is one, so it is pulled, never trapped.
   Identify it by its key **and the head of its source**, never the key alone —
   keys repeat across the ~60 tables (`u` is in half of them) — and have the bundle harness check the
   head occurs once.
+- **Prefer pulling to trapping.** A trap only sees what the game builds after
+  it is armed, and it can be armed only once the names arrive. Whatever can be
+  reached from an export table instead (a holder, a singleton) has no race at
+  all: combos lost native equipping on every cold load until it switched.
 - **Research notes are hypotheses.** Before building on one, confirm it in the
   current bundle. The kill log's position was written down as "read from the
   HTML HUD" and believed for a month; the bundle had it as four literals.

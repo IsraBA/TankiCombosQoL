@@ -12,14 +12,8 @@
   let names = null;
   let parked = null;
 
-  // אותו מפתח חוזר בהרבה מודולים; תחילת המקור מכריעה
-  function exported(e) {
-    for (const table of I.kotlinTables) {
-      const v = table[e.key];
-      if (typeof v === "function" && Function.prototype.toString.call(v).startsWith(e.head)) return v;
-    }
-    return null;
-  }
+  // shared/game/kotlin.js: מפתח + תחילת המקור
+  const exported = (e) => window.TankiQoL.Kotlin.find(e);
 
   function go() {
     const holder = exported(names.store), GoTo = exported(names.goTo), Screen = exported(names.screen);

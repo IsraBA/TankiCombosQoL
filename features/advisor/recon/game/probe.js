@@ -174,6 +174,20 @@
     user: ['"User(', onUser],
   };
 
+  // המשתמש נבנה בהתחברות, אולי לפני השמות: קוראים מה-store
+  let scannedRoot = null;
+  I.self = function () {
+    if (I.selfId != null) return I.selfId;
+    const C = W.__CMB && W.__CMB.internals;
+    const root = C && C.rootState ? C.rootState() : null;
+    if (!root || root === scannedRoot) return null;
+    scannedRoot = root;
+    for (const k of Object.keys(root)) {
+      if (looksLike(root[k], MARKERS.user[0])) { onUser(root[k]); break; }
+    }
+    return I.selfId != null ? I.selfId : null;
+  };
+
   // אין שמות מראש: מפתח -> השדה שחומש עבורו, רק ממה שהגילוי שלח
   const current = {};
 

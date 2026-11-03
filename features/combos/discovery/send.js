@@ -1,6 +1,6 @@
 // features/combos/discovery/send.js  [ISOLATED world]
 
-// גילוי ה-proxy של המוסך ופעולות ההרכבה והבחירה.
+// פעולות ההרכבה והבחירה, דרך מתודת השליחה של ה-proxy של המוסך.
 // העוגן: ה-hash של פקודת mountItem, שנגזר משמה ולכן קבוע בין בילדים.
 
 (function () {
@@ -21,10 +21,6 @@
     const proxyClass = ctorHead[1];
 
     const ctorBody = src.slice(ctorStart, src.indexOf('}', hm.index));
-    const fields = [...ctorBody.matchAll(/this\.([\w$]+_1)=/g)].map((m) => m[1]);
-    if (!fields.length) return null;
-    out.proxyTrapField = fields[fields.length - 1];   // אחרון => מאוכלס במלואו
-
     const hashField = /this\.([\w$]+_1)=new [\w$]+\(595500642,\s*251373796\)/.exec(ctorBody);
     if (!hashField) return null;
 
@@ -34,28 +30,13 @@
       'this\\.([\\w$]+_1)\\.[\\w$]+\\(this\\.([\\w$]+_1),t\\);' +
       'var n=new [\\w$]+\\([^,]*,this\\.' + escapeRe(hashField[1]) + ',this\\.\\3\\)').exec(src);
     if (!sm) return null;
-    out.proxyMountMethod = sm[1];
-    // השם חוזר במודולים אחרים: רק מתודות ששולחות hash מה-ctor
-    const hashFields = [...ctorBody.matchAll(/this\.([\w$]+_1)=new [\w$]+\(-?\d+,\s*-?\d+\)/g)]
-      .map((m) => 'this.' + m[1] + ',');
-    out.proxyMethods = [...src.matchAll(new RegExp(
-      '[\\w$]+\\(' + escapeRe(proxyClass) + '\\)\\.([\\w$]+)=function\\([^)]*\\)\\{', 'g'))]
-      .filter((m) => {
-        const body = src.slice(m.index, src.indexOf('}', m.index + m[0].length));
-        return hashFields.some((f) => body.includes(f));
-      })
-      .map((m) => m[1]);
-
-    // השדה שמקשר את ה-proxy לקונטרולר של המוסך (שמחזיק את ה-store)
-    const back = new RegExp('=[\\w$]+\\([\\w$]+\\(' + escapeRe(proxyClass) + '\\)\\),' +
-      escapeRe(proxyClass) + '\\.call\\([\\w$]+\\),[\\w$]+\\.([\\w$]+_1)=[\\w$]+,').exec(src);
-    if (back) out.proxyCcField = back[1];
+    const mountMethod = sm[1];
 
     // פעולת ההרכבה הפנימית — העוגן הוא ה-handler שמזוהה דרך מתודת השליחה
     const h = new RegExp(
       'function\\((\\w+)\\)\\{if\\(\\1\\.([\\w$]+_1)\\)\\{var (\\w+)=[\\w$]+\\(' +
       '[\\w$]+\\(\\)\\.[\\w$]+\\(\\)\\.[\\w$]+\\(\\)\\.[\\w$]+\\(\\1\\.([\\w$]+_1)\\.[\\w$]+_1\\)\\);' +
-      '[\\w$]+\\.[\\w$]+\\(\\)\\.' + escapeRe(out.proxyMountMethod) + '\\(\\3\\)').exec(src);
+      '[\\w$]+\\.[\\w$]+\\(\\)\\.' + escapeRe(mountMethod) + '\\(\\3\\)').exec(src);
     if (h) {
       out.actionNeedServerField = h[2];
       out.actionItemField = h[4];

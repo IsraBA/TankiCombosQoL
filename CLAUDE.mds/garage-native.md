@@ -105,14 +105,44 @@ iterator names rotate per build; matching on the item's own shape sidesteps that
 The scan traverses `Map`/`Set` too, and counts depth cuts (`debug.depthCut`) —
 a silently truncated branch looks exactly like "the user doesn't own that item".
 
-## Capturing the state
+## Reaching the store: pulled, never trapped
 
-`Object.defineProperty(Object.prototype, <field>, {set})`, validated structurally
-(the object must carry every known state field) so the trap can't misfire on a
-stranger. The store is immutable, so a new state object is built on every garage
-action — the trap stays installed and always holds the freshest instance. The
-trapped field is the **last** one the constructor writes, so at trap time the
-object is fully populated (the Scorpion lesson).
+Combos arms **no trap on a game name**. Everything MAIN reads or dispatches is
+pulled, on demand, from objects that are reachable at any moment
+(`capture/game/store.js`):
+
+- **The Kotlin export tables.** `shared/game/kotlin.js` sets a setter for `$_$`
+  on `Object.prototype` at `document_start`: the compiler's name, the same in
+  every build, so it is armed before the bundle runs and catches every table
+  (`architecture.md` → "Names come only from the bundle").
+- **The store.** The game's redux library (`com.alternativaplatform.redux`)
+  keeps the store in a lateinit property literally named `"unsafeStore"`, on a
+  holder object it **exports**. `TankiQoL.Kotlin.find(D.store)` returns that
+  holder, `holder[D.store.method]()` returns the store (it throws until the game
+  has created it, which `I.store()` reads as "not yet"), and
+  `store[D.store.dispatch](action)` is the very dispatch the game's own UI calls.
+- **The state.** `store[D.store.state]` is the root state (`TOState`, ~90
+  slices), and the garage is the child that carries every known `Garage` field —
+  found structurally, its key cached. `I.latestState` is a **getter** over this,
+  so every read is the store's current state: there is nothing to capture and
+  nothing to go stale.
+- **The action constructors** come from the same tables: each one is
+  `{key, head}` — the key in its module's table and the head of its source
+  (`I.send(kind, args)` builds it and dispatches it).
+
+Why this replaced the traps (Nov 2026): the traps could only catch what the game
+built **after** the names arrived. The garage proxy, which led to the store, is
+built once per session; on the first load of a new build (or any load where
+discovery lost the race) it was built first, native equipping was off until a
+reload, every equip fell back to the DOM path — and the advisor, which reads the
+garage through combos, broke with it. Now the names may arrive at any time
+before the user's first click: nothing the game built earlier is lost.
+`test_read_path.js` builds the store and the garage **before** the names arrive
+and reads them after.
+
+The garage model itself dispatches through a `ReduxToModelGateway`
+(`uar(a)` = `try { store.qaq(a) }`, synchronously); dispatching on the store
+directly is the same call without the wrapper.
 
 ## The write path: two layers of actions
 
@@ -134,20 +164,22 @@ The **low-level** actions are the ones the reducer branches on with `instanceof`
 *and* the ones a controller subscribes to in order to send the command to the
 server. We dispatch those and reimplement whatever the thunk did on top.
 
-Why not the thunks: **only subscribed actions are locatable at runtime**. A
-subscription holds a KClass that points at the constructor, so a bounded walk of
-the store's object graph reaches it (`store.js: resolveActionCtor`). Thunks are
-in no registry, so their constructors are unreachable.
+Every action class we dispatch lives in the lobby UI module (`10032`) and is
+exported from it, so its constructor is in a `$_$` table (checked on all 13
+builds by `verify_shipped.js`). Before Nov 2026 the subscribed ones were found by
+walking the store's object graph from the captured proxy, and the select thunk
+only by trapping the first one the game built.
 
 Rules that are easy to get wrong:
 
-- **Always `new proto.constructor(...)`, never `Object.create`.** Some actions
-  are thunks whose behaviour is a closure built *in the constructor*;
+- **Always call the real constructor, never `Object.create`.** Some actions are
+  thunks whose behaviour is a closure built *in the constructor*;
   `Object.create` produces a shell that dispatches fine and does nothing. That
   really happened with the select action.
-- **Validate by construction.** Every ctor lookup builds a probe instance and
-  checks the fields got what we passed. A probe that is never dispatched has no
-  side effects at all.
+- **A table key is not an identity.** The same key exists in ~60 tables and a
+  class name in several modules (`85183` reuses the action names); only key +
+  the head of the source picks the one discovery meant, and discovery refuses a
+  head that occurs twice in the bundle.
 - **Never send a command you haven't identified.** An early experiment sent the
   argument-less garage command (`hcn`) hoping it meant "refresh". It is the
   "garage loaded" response, and sending it out of context loaded another
@@ -274,9 +306,20 @@ inferring it from code shape. Anchors:
 
 - **state class** = the only `toString` starting `"Garage("` that contains
   `mountedItems=`; **item class** = the only `"GarageItem("`.
-- **trap field** = the **last** field of the state's `toString`. The constructor
-  assigns fields in exactly that order; discovery *verifies* this and returns
-  `null` if it ever stops holding.
+- **the store** (`discovery/exports.js`) = the one getter in the bundle whose
+  body is `…;N("unsafeStore")` (the holder's class, `<local>=new <class>`, and
+  that local's key in the module's `$_$` table); in the same module, the class
+  that builds the closure named `callableName="invokeReducer"` gives the state
+  field (`t.<state>=t.<reducer>(n,t.<state>)`) and the dispatch method (the one
+  that calls the composed dispatch). Two independent cross-checks in
+  `verify_shipped.js`: the select thunk reads `t.<state>.<garage>` from the store
+  it is handed, and the HUD's navigation dispatches `GoTo` with the same method.
+  Core: without it `discover()` returns null.
+- **the action constructors** (`discovery/exports.js`) — for each class name
+  below, the one definition whose body writes one of its discovered fields
+  (field names are unique in the program, class names are not), its export key,
+  and the head of its source. A class that is not exported, or whose head is not
+  unique, gets no entry, and that slot fails over to the DOM.
 - **`ModificationCC`** (Mk) is a protocol class, so its `toString` uses a
   different shape and gets its own tiny parser.
 - **`UpgradableItemParams`** → `currentLevel`; the max is behind a method, found
@@ -290,62 +333,49 @@ inferring it from code shape. Anchors:
 - **write actions** are data classes too, so `dataClass()` reads each one's class
   name *and* field map straight out of its `toString`. The class **name** matters
   as much as the fields: the reducer branches on `instanceof`.
-- **the garage proxy and the mount/select actions** (`discovery/send.js`) anchor
-  on the `mountItem` command hash — derived from the command name, so
-  build-stable, and `verify_shipped.js` resolves it on every bundle. Its method
-  list is the methods that send one of the ctor's own command hashes (see "The
-  proxy's class name is not unique" below).
+- **the mount/select actions** (`discovery/send.js`) anchor on the `mountItem`
+  command hash of the garage proxy — derived from the command name, so
+  build-stable. The proxy's send method leads to the handler that builds the
+  low-level mount action. The proxy itself is no longer needed at run time.
 
-Everything after the core four is **optional**: if one anchor breaks, discovery
+Everything after the core is **optional**: if one anchor breaks, discovery
 still succeeds and only that column goes blank, rather than the whole feature
 going inert.
 
 Cached by `shared/bundle.js` as `garageConstants:v<N>:<url>` (the pipeline,
 its ordering and its refresh: `architecture.md` → "Names come only from the
 bundle"). **Bump `CACHE_VERSION` in `discovery/detect.js` whenever `discover()`'s
-output shape changes** (currently 12): an entry of an older shape would be
+output shape changes** (currently 13): an entry of an older shape would be
 posted to MAIN first, and every field it lacks would read null until the
 background refresh replaces it. There are no names in `discovery/game/names.js`:
 `I.D` is `null` until discovery answers, and until then the bridge answers every
-request "not yet" — saving saves nothing, equipping takes the DOM path.
+request "not yet" — saving saves nothing, equipping takes the DOM path. With a
+warm cache that window is milliseconds after the bundle URL appears, on a cold
+one about a second; either way it closes long before the garage is on screen,
+and nothing the game built in it is missed.
 
-**Verified on all 12 bundles in `../../../research/`:**
+**Verified on all 13 bundles in `../../../research/`:**
 
-| build | trap field | mountedItems | mounted | mountIndex |
+| build | store getter · dispatch · state | mountedItems | mounted | mountIndex |
 |---|---|---|---|---|
-| 6a85fbcf | `yq6_1` | `wq5_1` | `kra_1` | `lra_1` |
-| 8f7f4827 | `aq1_1` | `ypz_1` | `yr3_1` | `zr3_1` |
-| 7f05e212 | `aq1_1` | `ypz_1` | `yr3_1` | `zr3_1` |
-| f1de53fa | `aq1_1` | `ypz_1` | `yr3_1` | `zr3_1` |
-| 1327298e | `vq0_1` | `vpz_1` | `tr3_1` | `ur3_1` |
-| 009aa16b | `oq0_1` | `opz_1` | `lr3_1` | `mr3_1` |
-| c0feea5a | `gpz_1` | `gpy_1` | `dr2_1` | `er2_1` |
-| bcae4cb9 | `lpw_1` | `lpv_1` | `iqz_1` | `jqz_1` |
-| c4428a58 | `lps_1` | `lpr_1` | `iqv_1` | `jqv_1` |
-| a81c6ab2 | `lpr_1` | `lpq_1` | `iqu_1` | `jqu_1` |
-| e76a162c | `upr_1` | `upq_1` | `rqu_1` | `squ_1` |
-| 41560f11 | `qq7_1` | `qq6_1` | `nra_1` | `ora_1` |
+| 289a5d50 | `fat` · `saq` · `raq_1` | `yq5_1` | `mra_1` | `nra_1` |
+| 6a85fbcf | `dat` · `qaq` · `paq_1` | `wq5_1` | `kra_1` | `lra_1` |
+| 8f7f4827 | `dar` · `qao` · `pao_1` | `ypz_1` | `yr3_1` | `zr3_1` |
+| 7f05e212 | `dar` · `qao` · `pao_1` | `ypz_1` | `yr3_1` | `zr3_1` |
+| f1de53fa | `dar` · `qao` · `pao_1` | `ypz_1` | `yr3_1` | `zr3_1` |
+| 1327298e | `car` · `qao` · `pao_1` | `vpz_1` | `tr3_1` | `ur3_1` |
+| 009aa16b | `aar` · `oao` · `nao_1` | `opz_1` | `lr3_1` | `mr3_1` |
+| c0feea5a | `qaq` · `fao` · `eao_1` | `gpy_1` | `dr2_1` | `er2_1` |
+| bcae4cb9 | `map` · `ban` · `aan_1` | `lpv_1` | `iqz_1` | `jqz_1` |
+| c4428a58 | `aam` · `paj` · `oaj_1` | `lpr_1` | `iqv_1` | `jqv_1` |
+| a81c6ab2 | `ral` · `gaj` · `faj_1` | `lpq_1` | `iqu_1` | `jqu_1` |
+| e76a162c | `aam` · `paj` · `oaj_1` | `upq_1` | `rqu_1` | `squ_1` |
+| 41560f11 | `hb1` · `way` · `vay_1` | `qq6_1` | `nra_1` | `ora_1` |
 
-The state class had 29 fields up to `1327298e` and 31 from `f1de53fa`
-(`upgradeCoolDownEndTimes`, `upgradeItemInProcessingId`); the trap is still its
-last field. Re-verify after **any** change to discovery — see the harness section
-in `debugging.md`.
-
-**The proxy is the one capture that can be missed.** It is created once per
-garage object load, and its trap only fires if it is armed on the right name
-*before* that. With a warm cache the names reach MAIN within milliseconds; on
-the first load of a new build they arrive about half a second after the bundle
-download, and if the game created the proxy before that, native equipping stays
-off until the next reload (the DOM path still works). Not measured live — the
-lobby already renders garage items, so the garage object may load that early.
-
-**The proxy's class name is not unique in the bundle.** Kotlin reuses minified
-names across webpack modules, and on six of the twelve builds another module's
-class shared the proxy's name. Collecting every `H(<proxy>).m=function` then
-listed its methods too, and `looksLikeProxy` — which requires all of them on the
-captured prototype — would never have matched. `proxyMethods` keeps only the
-methods that send one of the proxy ctor's own command hashes, and the harness
-checks there is exactly one per hash.
+The holder's export key has been `s` on every build so far; nothing depends on
+it. The state class had 29 fields up to `1327298e` and 31 from `f1de53fa`
+(`upgradeCoolDownEndTimes`, `upgradeItemInProcessingId`). Re-verify after
+**any** change to discovery — see the harness section in `debugging.md`.
 
 ## Behaviours not to regress
 
@@ -381,5 +411,5 @@ literal error `"has been unloaded from space"`, the context stack on
 `"GameObject in context is null"`, and the send is
 `ctx.push(garageEntity) → proxy.mountItem(space.lookup(item.id)) → ctx.pop()`.
 The full derivation is in `../../../research/CLAUDE.md`. The garage **proxy**
-itself is still captured — `findStore()` reaches the controller, and the store,
-through it.
+is no longer captured at all (it led to the store until Nov 2026; the retired
+traps are in `capture/game/old/` and `equip/game/old/`).

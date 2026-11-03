@@ -14,7 +14,8 @@ tab's console — no printing, they return objects and the console renders them.
 // combos — the garage hook (MAIN world)
 __CMB.read(); // the current loadout as read from game state
 __CMB.index(); // the flat garage index (what the migrator consumes)
-__CMB.state(); // the captured raw game state object (for poking around)
+__CMB.state(); // the garage state, read from the store right now (for poking around)
+__CMB.internals.store(); // the game's store itself — null = not built yet, or its discovery failed
 __CMB.names(); // the minified name-set in use for this build
 __CMB.debug; // counters: captures, reads, dispatch counts, lastError, …
 __CMB.internals.mountCooldown(); // {known, active, msLeft} — the equip cooldown
@@ -46,7 +47,7 @@ __HUD.internals.N; // the minified names in use — all null until discovery ans
 __HUD.openControls();               // Settings → Controls the game's way (the news button's MAIN half)
 __HUD.resetNews();                  // bring back the yellow dots + combos banner (hidden if your HUD is edited)
 __HUD.resetNews(true);              // …and show them even on an edited HUD, until reload
-__HUD.internals.kotlinTables.length; // Kotlin export tables seen at startup — 0 means $_$ was armed too late
+TankiQoL.Kotlin.tables.length; // Kotlin export tables seen at startup (combos + HUD) — 0 means $_$ was armed too late
 
 // HUD editor — ISOLATED side
 TankiQoL.HudStore.get();          // the whole stored object
@@ -88,7 +89,7 @@ own console context instead.
 
 | Symptom                                                                   | Likely cause                                                                                                                                                                                     |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `__CMB.state() === null` after opening the garage                         | the trap never validated: either discovery failed (`__CMB.debug.discovered === false`) or the game restructured its garage state                                                                 |
+| `__CMB.state() === null` after opening the garage                         | `__CMB.debug.discovered === false`: discovery failed. Otherwise `__CMB.internals.store()` — `null` means the store holder was not found (`TankiQoL.Kotlin.tables.length`, then `verify_shipped.js` on the new bundle); a store but no state means no child of the root state carries every `Garage` field — the game restructured its garage state |
 | a mounted item is missing from `__CMB.read().combo`                       | its category isn't in `CATEGORY_TO_SLOT` (`discovery/game/names.js`) — it will be sitting in `read().other` with its category name                                                               |
 | a skin never applies and the current one stays                            | the ownership check read a shop duplicate of the same item. Compare `__CMB.internals.collect(__CMB.internals.latestState).byId.get('<skinId>')` against every copy in `.items` — the owned one must win                                                       |
 | a slot equips as `unavailable` although the user owns it                  | the item didn't resolve — check `baseItemId` on the stored combo (run the migrator) and `owned` in `__CMB.index()`                                                                               |
@@ -106,13 +107,13 @@ own console context instead.
 | another extension's battle-HUD tweaks stop working (e.g. Tanki Tweaks' Tab table turns half-transparent) | something of ours put a game class name of the battle HUD on the page — they watch the document for them. The hidden copy must use `HudDomCatalog.ghostClass` names only (`cme_` + the game's name) |
 | nothing moves in battle although the editor saved it                      | `__HUD.nodes()` — if `role` is `null` everywhere, the add-site table is wrong for this build. `__HUD.debug.names === null` means discovery never delivered: nothing is trapped at all. Check `TankiQoL.HudRecipes.get()` (null = `engine.js` failed), and run `test_hud_builds.js` with the new bundle in `research/` — it names the anchor that broke |
 | an element jitters or drifts every frame                                   | a layout pass is being transformed: `__HUD.debug.layoutCalls` should climb while `renderCalls` climbs too. A new element type whose `o4o` was not wrapped will do this                            |
-| the news popup's "Take me there" does nothing                             | the console has a `[TankiQoL] could not open Settings > Controls:` warning with the reason. `__HUD.openControls()` gives it again: `game code not found` = an entry did not match (run `test_hud_builds.js` on the new bundle — it names the function), `timeout` = the navigation discovery never arrived. `__HUD.internals.kotlinTables.length === 0` = the `$_$` trap missed the bundle's startup |
+| the news popup's "Take me there" does nothing                             | the console has a `[TankiQoL] could not open Settings > Controls:` warning with the reason. `__HUD.openControls()` gives it again: `game code not found` = an entry did not match (run `test_hud_builds.js` on the new bundle — it names the function), `timeout` = the navigation discovery never arrived. `TankiQoL.Kotlin.tables.length === 0` = the `$_$` trap missed the bundle's startup |
 | the first press of back does nothing, or a screen reopens by itself        | something awaited an element in order to click it and the element came back because the user left (`waitForElementAndClick` holds a `MutationObserver` for 10 s). Only click what is on screen now — combos.md → "Getting to the combos tab" |
 | back from the HUD editor lands on the paints tab                          | the garage is restored on whatever tab the game itself last had, which `safeActivateComboTab` left on Paints. Whoever takes the user out of the combos tab must call `AutoNavigator.openOnNextGarage()` |
 | it opens Settings but not on Controls, or the editor does not follow       | the category action was not the one the reducer copies (Settings opens on the last tab) — re-check the select anchor in `discovery/navigation.js`; or the Controls row changed and our button cannot be injected (`HudSettingsButton.inject()` returns false) |
 | `__CT_DEBUG.discovered === false` after a few seconds                     | `detect.js` couldn't parse the bundle — see the recovery procedure in `translator.md`                                                                                                            |
 | `__CT_HUD === null` after entering a battle                               | `__CT_STATE().names === null` = the names never arrived (see the row above); otherwise the trap never validated: the offset field name is wrong |
-| native equipping does nothing on the first load after a game update, fine after a reload | expected, not a bug: the names arrived after the game built the garage proxy (`__CMB.debug.proxyCaptured === false`). The extension has no names of its own — see `architecture.md` → "Names come only from the bundle" |
+| equipping falls back to the DOM path (every slot walked in the UI)       | the native path answered without results: `__CMB.debug.discovered` (names), then `__CMB.internals.store()` (the store), then `__CMB.debug.lastError`. One slot failing alone: its action has no entry — `__CMB.names().ctors` lacks that kind (`verify_shipped.js` names it). It used to happen on every cold load, when combos trapped the garage proxy; it reads the store now, so late names are no excuse |
 | translations missing but `intercepts` climbing                            | check `__CT_DEBUG.lastError` — likely the service-worker fetch failed                                                                                                                            |
 
 ## Offline harnesses
@@ -120,11 +121,14 @@ own console context instead.
 There is no test framework here. What exists is **`build/harnesses/`** — plain
 `node <file>` scripts, no dependencies, that run the _shipped_ code offline
 against the bundles in `../../../research/`. They live under `build/`, so they
-never reach the store zip. ~960 checks across 29 files (plus two helpers:
-`fake_dom.js`, a shared minimal DOM the UI harnesses build real elements in, and
+never reach the store zip. ~960 checks across 29 files (plus three helpers:
+`fake_dom.js`, a shared minimal DOM the UI harnesses build real elements in;
 `game_names.js`, which runs the shipped discovery on the newest bundle — the
 extension has no names of its own, so the sandbox harnesses get theirs the same
-way the extension does):
+way the extension does; and `fake_store.js`, which loads combos' MAIN block as
+the manifest lists it and builds what it finds in the game: the `$_$` tables, a
+stranger module with the same keys first in line, the store holder with its
+**real** getter source from the bundle, and constructors for every action):
 
 - **`test_no_names.js`** — the extension carries **no** minified game name: no
   `xx_1`-shaped string literal and no `SEED` constant anywhere in `features/` or
@@ -137,9 +141,11 @@ way the extension does):
 - **`verify_shipped.js`** — loads `discovery/*.js` as shipped, runs
   `discover()` against every bundle in `research/`, and checks every name the
   MAIN side reads was found — with no names of its own, a name missing here is a
-  feature dead in the game. It also checks the garage proxy's method list is
-  exactly one method per command hash in its ctor (a class name reused by
-  another module once smuggled that module's methods in). A broken regex fails
+  feature dead in the game. It also checks every export entry against the
+  bundle: the store holder and each action ctor are exported under the key
+  discovery gives, their heads occur once, the state field is the one the select
+  thunk reads, and the dispatch is the one the HUD's navigation uses (two
+  independent anchors on the same store). A broken regex fails
   loudly instead of silently degrading in-game. **Run it after any change to
   discovery, and bump `CACHE_VERSION` when the output shape changes.**
 - **`test_translator_discover.js`** — the translator's twin of the above:
@@ -151,13 +157,18 @@ way the extension does):
   the skip list's game slang (`OD` in any case, but not a sentence around it).
 - **`test_write_path.js`** — loads every MAIN-world `game/` file into a `vm` sandbox
   with a fake store and state, then asserts which actions each write dispatches:
-  the protection set-diff, augment ownership rejection, skins. The write logic is
-  tested without touching the game.
+  the protection set-diff, augment ownership rejection, skins (each followed by
+  the select that moves the 3D model), a turret mounted natively with nothing
+  left for the DOM. The write logic is tested without touching the game.
 - **`test_read_path.js`** — the same sandbox, the other direction: no names and
-  no trap before discovery (and a request then is answered "not yet" at once),
-  `readCombo` and `readIndex` over a fake state, the bridge end to end — the
-  `ready` handshake, a request in and the matching reply out — and newer names
-  replacing older ones, including one that moved to another role.
+  no trap before discovery (and a request then is answered "not yet" at once).
+  Its center is **the race that once switched native equipping off**: the game
+  builds the store and the garage *before* the names arrive and does nothing
+  after; the late names must still read them, through the store, with `$_$` the
+  only accessor on `Object.prototype`. Then `readCombo` and `readIndex` over the
+  fake state, the bridge end to end, every new state (and a whole new root) read
+  at once, newer names, and a store not built yet: nothing throws, a request is
+  answered as a failure, and the store is found once it exists, no reload.
 - **`test_migrator.js`**, **`test_instant_loader.js`**, **`test_instant_saver.js`**,
   **`test_card_render.js`**, **`test_protection_equal.js`**,
   **`test_equip_entry.js`**, **`test_random_draw.js`**,

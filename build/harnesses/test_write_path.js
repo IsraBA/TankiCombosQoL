@@ -3,33 +3,11 @@
 // שחריץ שכבר מחזיק את הפריט הנכון לא נוגעים בו בכלל (אופטימיזציית ה-diff).
 //
 // למה sandbox ולא בדיקת לוגיקה משוכפלת: כך נבדק הקוד האמיתי, כולל סריקת
-// הגרף, ה-trap שתופס את ה-state, ואיתור הבנאים לפי שם.
+// הגרף, ה-state מתוך ה-store, והבנאים מטבלאות הייצוא (fake_store.js).
 
-const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
 
-const BASE =
-  "c:/Users/User/Documents/programming/Tanki Extensions/Combos Extension/TankiCombosQoL/features/combos/";
-// כל קבצי עולם MAIN, בסדר הטעינה של ה-manifest
-const FILES = [
-  "discovery/game/names.js",
-  "capture/game/kotlin.js",
-  "capture/game/collect.js",
-  "capture/game/capture.js",
-  "equip/game/store.js",
-  "equip/game/mount.js",
-  "equip/game/protections.js",
-  "equip/game/devices.js",
-  "equip/game/device_catalog.js",
-  "equip/game/skins.js",
-  "equip/game/cooldown.js",
-  "randomizer/game/draw.js",
-  "save/game/read.js",
-  "equip/game/apply.js",
-  "bridge/game/bridge_main.js",
-  "discovery/game/boot.js",
-];
+const FS = require("./fake_store");
 
 const ctx = vm.createContext({ console, setTimeout, Date });
 vm.runInContext(
@@ -40,13 +18,11 @@ vm.runInContext(
 `,
   ctx,
 );
-for (const f of FILES) {
-  vm.runInContext(fs.readFileSync(BASE + f, "utf8"), ctx, {
-    filename: f.split("/").pop(),
-  });
-}
+FS.load(vm, ctx);
+vm.runInContext(FS.SOURCE, ctx);
 // לתוסף אין שמות מראש: מה שהגילוי מוצא בבאנדל החדש ביותר
-vm.runInContext("__CMB.internals.applyNames(" + JSON.stringify(require("./game_names").garage()) + ")", ctx);
+const NAMES = FS.names(require("./game_names").garage());
+vm.runInContext("__CMB.internals.applyNames(" + JSON.stringify(NAMES) + ")", ctx);
 
 // --- בונים מצב-משחק מזויף בתוך ה-sandbox (חייב להיווצר שם, כדי שה-trap יירה) ---
 const setup = `
@@ -54,40 +30,8 @@ const setup = `
   const S = __CMB.names();          // השמות מהגילוי
   const SF = S.stateFields, IF = S.itemFields;
 
-  const dispatched = [];
-  globalThis.__dispatched = dispatched;
-
-  // הבנאים המזויפים של הפעולות, בשמות המחלקה שהגילוי מצא
-  const RA = S.resistApplyFields, RU = S.resistUnmountFields;
-  const DI = S.deviceInsertFields, DR = S.deviceRemoveFields;
-  const SK = S.skinMountFields;
-  const mk = new Function('RA', 'RU', 'DI', 'DR', 'SK',
-    'const ' + S.resistApplyClass + ' = function (t, n, i) { this[RA.resistance]=t; this[RA.index]=n; this[RA.needServerMount]=i; };' +
-    'const ' + S.resistUnmountClass + ' = function (t, n) { this[RU.resistance]=t; this[RU.needServerUnmount]=n; };' +
-    'const ' + S.deviceInsertClass + ' = function (t, n) { this[DI.device]=t; this[DI.item]=n; };' +
-    'const ' + S.deviceRemoveClass + ' = function (t, n) { this[DR.device]=t; this[DR.item]=n; };' +
-    'const ' + S.skinMountClass + ' = function (t, n) { this[SK.skin]=t; this[SK.item]=n; };' +
-    'return { apply: ' + S.resistApplyClass + ', unmount: ' + S.resistUnmountClass +
-    ', insert: ' + S.deviceInsertClass + ', remove: ' + S.deviceRemoveClass +
-    ', skin: ' + S.skinMountClass + ' };')(RA, RU, DI, DR, SK);
-
-  // חנות מזויפת: uap רושמת את הפעולה
-  const store = {
-    uap(action) { dispatched.push(action); },
-    // כאן findCtorByName ימצא את הבנאים
-    actions: { a: mk.apply, u: mk.unmount, i: mk.insert, r: mk.remove, s: mk.skin },
-  };
-  function Controller() { this.hvr_1 = store; }
-  Controller.prototype.doA = function () { this.hvr_1.uap(new Object()); };
-  Controller.prototype.doB = function () { this.hvr_1.uap(new Object()); };
-  const controller = new Controller();
-
-  // proxy מזויף: הפרוטוטייפ חייב לשאת את כל 4 מתודות השליחה
-  function Proxy_() {}
-  for (const m of S.proxyMethods) Proxy_.prototype[m] = function () {};
-  const proxy = new Proxy_();
-  proxy[S.proxyCcField] = controller;
-  proxy[S.proxyTrapField] = 1;              // <-- מפעיל את המלכודת
+  // ה-store שהמשחק מייצא; כל פעולה שמשוגרת נרשמת ב-__dispatched
+  const game = __fakeGame(S);
 
   // פריטים: 5 הגנות, שלוש מהן מורכבות בחריצים 0,1,2
   let seq = 0;
@@ -155,13 +99,11 @@ const setup = `
   }
 
   const state = {};
-  const order = Object.values(SF);
-  for (const f of order) state[f] = null;
+  for (const f of Object.values(SF)) state[f] = null;
   state[SF.items] = items;
   state[SF.itemsOnDepot] = marketDupes;
   state[SF.devices] = devices;
-  delete state[S.trapField];
-  state[S.trapField] = true;        // <-- מפעיל את המלכודת של ה-state
+  game.root.garage = state;         // המוסך יושב בשורש ה-state של ה-store
 
   return { ids: items.map((i) => i[IF.id]), devices: devices.map((d) => d[DF.id]) };
 })()
@@ -171,17 +113,10 @@ const info = vm.runInContext(setup, ctx);
 console.log("fake state built, item ids:", info.ids.join(", "));
 
 const state = vm.runInContext(
-  "({ captured: !!__CMB.internals.latestState, proxyCaptured: !!__CMB.internals.garageProxy, store: __CMB.internals.findStore() ? __CMB.debug.storeFound : null })",
+  "({ state: !!__CMB.internals.latestState, store: !!__CMB.internals.store() })",
   ctx,
 );
-console.log(
-  "captured:",
-  state.captured,
-  " proxy:",
-  state.proxyCaptured,
-  " store:",
-  state.store,
-);
+console.log("state:", state.state, " store:", state.store);
 
 let failures = 0;
 function check(label, got, want) {
@@ -397,6 +332,8 @@ function runSkin(itemId, skinId) {
     `
     __dispatched.map(function (a) {
       const S = __CMB.names(), SK = S.skinMountFields, IF = S.itemFields;
+      // הבחירה אחרי הסקין מזיזה את מודל התלת-ממד
+      if (a.constructor.name === S.selectActionClass) return 'select ' + a[S.selectItemIdField];
       if (a.constructor.name !== S.skinMountClass) return 'other:' + a.constructor.name;
       return 'skin ' + a[SK.skin][IF.name] + ' -> ' + a[SK.item][IF.name];
     })`,
@@ -407,8 +344,9 @@ function runSkin(itemId, skinId) {
 
 console.log("");
 let s = runSkin("id6", "id9");
-check("changing a skin dispatches one action", s.seen, [
+check("changing a skin dispatches it, then selects the item for the 3D model", s.seen, [
   "skin Neon skin -> Firebird",
+  "select id6",
 ]);
 
 s = runSkin("id6", "id10");
@@ -432,6 +370,7 @@ check("an unknown skin id fails cleanly", s.r.ok, false);
 s = runSkin("id7", "id9");
 check("a hull with no skin yet still applies", s.seen, [
   "skin Neon skin -> Hornet",
+  "select id7",
 ]);
 
 // ---- ה-cooldown של החלפת ציוד ----
@@ -541,6 +480,34 @@ check("garbage in the field does not claim a cooldown", [cd.known, cd.active], [
       ctx,
     ),
     true,
+  );
+
+  // ---- הרכבה: הבנאי מטבלת הייצוא, השיגור על ה-store, ואז הבחירה ----
+  vm.runInContext(
+    `(function () {
+       const IF = __CMB.names().itemFields;
+       const t = __rawItem('id6'); t[IF.mounted] = false;
+     })()`,
+    ctx,
+  );
+  vm.runInContext("__dispatched.length = 0", ctx);
+  const mounted = await vm.runInContext(
+    "__CMB.internals.applyCombo({ turret: { id: 'id6', baseItemId: 'id6', name: 'Firebird' }, protection: null })",
+    ctx,
+  );
+  check("a turret mounts natively, with nothing left for the DOM", [mounted.ok, mounted.failed], [true, []]);
+  check(
+    "  … as the mount action, needServer on, then the select for the 3D model",
+    vm.runInContext(
+      `__dispatched.map(function (a) {
+         const S = __CMB.names(), IF = S.itemFields;
+         if (a.constructor.name === S.mountActionClass)
+           return 'mount ' + a[S.actionItemField][IF.name] + ':' + a[S.actionNeedServerField];
+         return a.constructor.name === S.selectActionClass ? 'select ' + a[S.selectItemIdField] : 'other';
+       })`,
+      ctx,
+    ),
+    ["mount Firebird:true", "select id6"],
   );
 
   console.log(failures ? `\n${failures} check(s) FAILED` : "\nall checks passed");

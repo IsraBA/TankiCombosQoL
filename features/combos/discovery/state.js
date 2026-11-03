@@ -1,6 +1,6 @@
 // features/combos/discovery/state.js  [ISOLATED world]
 
-// גילוי מחלקת ה-state, מחלקת הפריט, שדה הלכידה ושדות הקריאה הנלווים.
+// גילוי מחלקת ה-state, מחלקת הפריט ושדות הקריאה הנלווים.
 
 (function () {
   'use strict';
@@ -24,7 +24,6 @@
     }
     if (!stateMatch) return null;
 
-    const stateClass = stateMatch[1];
     const stateFields = GD.parseFields('itemsOnDepot=' + stateMatch[2]);
     for (const f of REQUIRED_STATE) if (!stateFields[f]) return null;
 
@@ -39,23 +38,7 @@
     const itemFields = GD.parseFields('id=' + itemMatch[2]);
     for (const f of REQUIRED_ITEM) if (!itemFields[f]) return null;
 
-    // שדה הלכידה = השדה האחרון שה-ctor כותב. מאמתים שהסדר תואם ל-toString
-    // במקום להניח: לכידה על שדה שאינו אחרון תופסת אובייקט חלקי.
-    const order = Object.values(stateFields);
-    const known = new Set(order);
-    const cm = new RegExp('function ' + GD.escapeRe(stateClass) + '\\([^)]*\\)\\{').exec(src);
-    if (!cm) return null;
-
-    const tail = src.slice(cm.index, cm.index + 6000);
-    const seq = [];
-    for (const a of tail.matchAll(/this\.([\w$]+_1)=/g)) {
-      if (!known.has(a[1])) { if (seq.length) break; continue; }
-      seq.push(a[1]);
-    }
-    const trapField = seq[seq.length - 1];
-    if (!trapField || trapField !== order[order.length - 1]) return null;
-
-    return { trapField, stateFields, itemFields, itemBody: 'id=' + itemMatch[2] };
+    return { stateFields, itemFields, itemBody: 'id=' + itemMatch[2] };
   };
 
   // תוספות הקריאה. כישלון באחת מהן משאיר רק את העמודה שלה ריקה.

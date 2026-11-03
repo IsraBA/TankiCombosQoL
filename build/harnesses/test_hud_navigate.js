@@ -1,4 +1,4 @@
-// הניווט להגדרות > Controls בצד MAIN (capture/game/modules.js + apply/game/navigate.js
+// הניווט להגדרות > Controls בצד MAIN (shared/game/kotlin.js + apply/game/navigate.js
 // + הגשר, כמו שהם) מול מודולי קוטלין מזויפים: טבלאות ה-$_$ נאספות כשהן נוצרות,
 // הפונקציות מזוהות לפי מפתח + תחילת המקור, ושתי הפעולות משוגרות בסדר של המשחק.
 // node build/harnesses/test_hud_navigate.js
@@ -9,8 +9,8 @@ const vm = require("vm");
 
 const EXT =
   "c:/Users/User/Documents/programming/Tanki Extensions/Combos Extension/TankiCombosQoL";
-const FILES = ["capture/game/names.js", "capture/game/trap.js", "capture/game/modules.js",
-  "apply/game/navigate.js", "bridge/game/bridge_main.js"].map((f) => "features/hud/" + f);
+const FILES = ["shared/game/kotlin.js"].concat(["capture/game/names.js", "capture/game/trap.js",
+  "apply/game/navigate.js", "bridge/game/bridge_main.js"].map((f) => "features/hud/" + f));
 
 let failures = 0;
 function ok(label, cond) {
@@ -76,7 +76,7 @@ globalThis.ui = {};
   t.$_$=t.$_$||{},t.$_$.u=E2t;
 })(ui);
 `);
-ok("each module's table is recorded", run("__HUD.internals.kotlinTables.length") === 3);
+ok("each module's table is recorded", run("TankiQoL.Kotlin.tables.length") === 3);
 ok("…stays the module's own, enumerable property", run("Object.keys(lobby).includes('$_$') && lobby.$_$.f1c.name === 'QK'"));
 ok("…and later writes go straight to it", run("lobby.$_$.extra = 1, lobby.$_$.extra === 1"));
 

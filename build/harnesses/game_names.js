@@ -31,9 +31,13 @@ function run(label, discover) {
 }
 
 // מה ש-combos/discovery/detect.js שולח ל-MAIN
-exports.garage = () => run("garage", load(
-  ["parse", "state", "send", "actions", "index"].map((f) => "features/combos/discovery/" + f + ".js"),
-).GarageDiscover.discover);
+// קבצי הגילוי של הקומבואים, כפי שבלוק 2 ב-manifest טוען אותם
+exports.garageFiles = () =>
+  require(path.join(EXT, "manifest.json")).content_scripts
+    .find((b) => b.js && b.js.includes("features/combos/discovery/index.js"))
+    .js.filter((f) => f.startsWith("features/combos/discovery/") && !f.endsWith("detect.js"));
+
+exports.garage = () => run("garage", load(exports.garageFiles()).GarageDiscover.discover);
 
 // מה ש-hud/discovery/detect.js שולח ל-MAIN: {names, offsets}
 exports.hud = () => run("hud", (src) => {

@@ -1,21 +1,8 @@
 // הגרלת הרנדומייזר (randomizer/game/draw.js) מול מצב-משחק מזויף:
 // מי נכנס למאגר, מי מסונן, ומה נקרא מהמצב במקום להיות מוגרל.
 
-const fs = require("fs");
 const vm = require("vm");
-const BASE =
-  "c:/Users/User/Documents/programming/Tanki Extensions/Combos Extension/TankiCombosQoL/features/combos/";
-
-const FILES = [
-  "discovery/game/names.js",
-  "capture/game/kotlin.js",
-  "capture/game/collect.js",
-  "capture/game/capture.js",
-  "equip/game/store.js",
-  "equip/game/device_catalog.js",
-  "randomizer/game/draw.js",
-  "discovery/game/boot.js",   // חמוש את המלכודות; חייב להיטען אחרון
-];
+const FS = require("./fake_store");
 
 const ctx = vm.createContext({ console, setTimeout, Date, Math });
 vm.runInContext(
@@ -25,13 +12,11 @@ vm.runInContext(
    window.setTimeout = setTimeout;`,
   ctx,
 );
-for (const f of FILES) {
-  vm.runInContext(fs.readFileSync(BASE + f, "utf8"), ctx, {
-    filename: f.split("/").pop(),
-  });
-}
+FS.load(vm, ctx);
+vm.runInContext(FS.SOURCE, ctx);
 // לתוסף אין שמות מראש: מה שהגילוי מוצא בבאנדל החדש ביותר
-vm.runInContext("__CMB.internals.applyNames(" + JSON.stringify(require("./game_names").garage()) + ")", ctx);
+const NAMES = FS.names(require("./game_names").garage());
+vm.runInContext("__CMB.internals.applyNames(" + JSON.stringify(NAMES) + ")", ctx);
 
 // --- מצב מזויף שנבנה סביב הפילטרים ---
 const setup = `
@@ -153,8 +138,7 @@ const setup = `
   for (const f of Object.values(SF)) state[f] = null;
   state[SF.items] = items;
   state[SF.devices] = devices;
-  delete state[S.trapField];
-  state[S.trapField] = true;
+  __fakeGame(S).root.garage = state;   // המוסך בשורש ה-state של ה-store
   return true;
 })()
 `;

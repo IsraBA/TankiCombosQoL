@@ -12,7 +12,7 @@
     if (!core) return null;
 
     const { stateFields, itemFields, itemBody } = core;
-    const out = { trapField: core.trapField, stateFields, itemFields };
+    const out = { stateFields, itemFields };
 
     Object.assign(out, GD.discoverReadExtras(src, itemFields));
     Object.assign(out, GD.discoverActions(src));
@@ -23,6 +23,11 @@
     const send = GD.discoverSend(src, stateFields, itemFields);
     if (send) Object.assign(out, send);
 
+    // בלי ה-store אין ממה לקרוא ואין לאן לשגר: גם זו ליבה
+    const ex = GD.discoverExports(src, out);
+    if (!ex.store) return null;
+    out.store = ex.store;
+    out.ctors = ex.ctors;
     return out;
   };
 })();

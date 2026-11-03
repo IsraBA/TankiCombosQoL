@@ -6,14 +6,13 @@
   'use strict';
 
   const NS = (window.__CMB = window.__CMB || {});
-  // מרחב פנימי משותף לכל קבצי game/ (המצב החי, העוזרים והפרוטוטייפים)
+  // מרחב פנימי משותף לכל קבצי game/ (השמות, העוזרים, ה-store)
   const I = (NS.internals = NS.internals || {});
 
   // אין שמות מראש: הכול מגיע מ-discovery/detect.js, ועד אז הכול כבוי
   I.D = null;              // מפת השמות הפעילה
-  I.latestState = null;    // מופע ה-state האחרון שנתפס
 
-  // רשימת שדות ה-state, מחושבת מראש — ה-setter של ה-trap הוא נתיב חם
+  // רשימת שדות ה-state, מחושבת מראש — נבדקת בכל קריאת state
   I.stateFieldList = [];
 
   // מיפוי קטגוריות המשחק לחריצי הקומבו
@@ -32,25 +31,15 @@
 
   NS.debug = {
     discovered: false,
-    proxyCaptured: false,
-    mountActionCaptured: false,
-    mountActionSource: null,
-    selectActionCaptured: false,
+    storeReached: false,
     selectsSent: 0,
-    storeFound: null,
-    resistApplyResolved: false,
-    resistUnmountResolved: false,
     resistMountsSent: 0,
     resistUnmountsSent: 0,
-    deviceInsertResolved: false,
-    deviceRemoveResolved: false,
     devicesInstalled: 0,
     devicesRemoved: 0,
     catalogRequests: 0,
-    skinMountResolved: false,
     skinsApplied: 0,
     cooldownBlocks: 0,
-    captures: 0,
     reads: 0,
     lastReadMs: 0,
     lastNodes: 0,
@@ -58,12 +47,12 @@
     lastError: null,
   };
 
-  // החלפת מפת השמות במה שהתגלה לבילד הרץ, והתקנת המלכודות מחדש
+  // החלפת מפת השמות במה שהתגלה לבילד הרץ; אין מלכודת לדרוך
   I.applyNames = function (d) {
     I.D = d;
     I.stateFieldList = Object.values(d.stateFields);
     NS.debug.discovered = true;
-    I.armAll();
+    I.resetStore();
   };
 
   NS.names = function () { return I.D; };

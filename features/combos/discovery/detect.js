@@ -6,7 +6,7 @@
   'use strict';
 
   // גרסת הסכמה של תוצאת הגילוי, חלק ממפתח המטמון — להעלות בכל שינוי בפלט
-  const CACHE_VERSION = 12;
+  const CACHE_VERSION = 13;
 
   function send(action, payload) {
     window.postMessage({ __cmb: true, dir: 'i2m', action, payload }, '*');
@@ -14,7 +14,7 @@
 
   let lastConstants = null;   // נשמר כדי לשלוח מחדש ב-handshake של 'ready'
 
-  // ה-proxy נבנה פעם אחת בטעינת המוסך: מוקדם בתור
+  // אין מלכודת שתחמיץ דבר; מוקדם רק כדי שהשמות יקדימו את המשתמש
   window.TankiQoL.Bundle.register({
     name: 'garageConstants',
     version: CACHE_VERSION,

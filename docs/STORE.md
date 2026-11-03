@@ -27,15 +27,21 @@ The extension is already published with 500+ users, so every upload is an
   the game update `6a85fbcf` and the one-time update note announcing the HUD
   editor (`NEWS_VERSION` `5.0`), with a button that opens it — the manifest
   stayed `5.0` through those commits.
-- **v5.1** (current, Oct 2026): until the HUD editor is opened once, yellow
+- **v5.1** (Oct 2026): until the HUD editor is opened once, yellow
   dots (lobby Settings → CONTROLS → HUD EDITOR, and the COMBOS button's badge) and a banner in the combos tab
   point to it, for players who dismissed the note unread. **No new permission
   and no new data transfer** — the two new flags are local storage. Only
   "What's new" needs text.
+- **v5.2** (current, Nov 2026): equipping no longer depends on winning a race
+  against the game at load time — combos reads the game's store through the
+  Kotlin export tables instead of trapping the garage proxy, so it works on the
+  first load of a new game build; the advisor reads the player's own profile the
+  same way. **No new permission, no new data transfer, nothing new stored.**
+  Only "What's new" needs text.
 
 ## 1. Read this first: what changes for existing users
 
-**v4.0, v4.1, v5.0 and v5.1 grant no new permission.** `permissions` is unchanged and
+**v4.0, v4.1, v5.0, v5.1 and v5.2 grant no new permission.** `permissions` is unchanged and
 `host_permissions` only ever *shrank* — the two dead Lingva hosts were dropped
 when the translation backend was repaired (Sep 2026); `translate.googleapis.com`
 is the sole remaining translation host. Dropping a host is not a privilege
@@ -150,7 +156,13 @@ come back:
   covers an extension that reads and redraws battle chat and reads the battle
   roster.
 
-### "What's new" field for v5.1  (current upload — draft, review before pasting)
+### "What's new" field for v5.2  (current upload — draft, review before pasting)
+
+```
+Fixes combos sometimes equipping by clicking through the garage (and the recommended protections not working) on the first load after a game update, until you refreshed the page. Combos now equip instantly every time. No new permissions.
+```
+
+### "What's new" field for v5.1  (already published — kept for reference)
 
 ```
 The HUD editor is now easier to find: yellow markers (Settings - Controls - HUD EDITOR) and a small banner in the combos tab point the way until you have opened it once. Already using it? Nothing changes for you. No new permissions.
