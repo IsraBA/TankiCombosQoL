@@ -216,7 +216,7 @@ and only affect featuring.
 ## 3. The "Privacy" tab, field by field
 
 **v5.0 changed the three texts below**, which list what the extension does and
-now include the HUD editor (drafts — review before pasting). **v5.1 changes none
+now include the HUD editor (drafts — review before pasting). **v5.1 and v5.2 change none
 of them** — the editor pointers are UI, and their two flags are local
 preferences, already covered by the storage text. The dashboard's
 Privacy tab has **one** justification box for host permissions — not one per
@@ -257,7 +257,7 @@ equipment and scores, which sounds like it should — but it is read from state 
 game already sent to this browser, used to render a panel, and never transmitted,
 so it is not *collected* data in the dashboard's sense. Nothing new to tick.
 **v5.0 changes nothing here either**: the HUD arrangement is the user's own
-preference, kept in local storage and never sent anywhere. Nor does v5.1.
+preference, kept in local storage and never sent anywhere. Nor do v5.1 and v5.2.
 
 The declaration, as set at v3.0 and still correct:
 

@@ -22,7 +22,9 @@ The extension is published and has 500+ users, so store hygiene matters.
   by making them optional without asking the developer.
 - **Bump `version` in `manifest.json` for every upload**; CWS rejects re-uploads
   of the same version. When a release happens, and which number it gets, is the
-  developer's call — a fix does not bump the version by itself.
+  developer's call — a fix does not bump the version by itself. A bump comes
+  with a full pass over every `.md` file (`conventions.md` → "Releasing a
+  version").
 
 ## Packaging
 
@@ -66,12 +68,18 @@ The zip lands in `build/dist/tanki-combos-qol-v<version>.zip`.
      drawn; "Max equipment only" only offers Mk7-20; skins never come out as
      the standard one;
    - **equip cooldown**: right after changing gear, the red timer shows over the
-     tank, SURPRISE ME disappears, and clicking a card does nothing.
+     tank, SURPRISE ME disappears, and clicking a card does nothing;
+   - **never the DOM path**: equipping never walks the garage tabs, not even on
+     the first load after a game update or an extension update (a new
+     `garageConstants` cache key, so discovery runs cold). In the console
+     `__CMB.internals.store()` is an object and `__CMB.debug.storeReached` true.
 6. **Advisor** — needs a real battle, so nothing offline covers it:
    - enter a battle, then the garage mid-battle → PROTECTION: the recommended
      block appears above the game's mounted set, with the full ranking row above
      it and the enemies' top turrets translated to the right modules;
    - it updates live while you stand in the garage (kills change the order);
+   - only enemy turrets are ranked, from the very first battle after a load
+     (`__ADV.internals.self()` is your own id);
    - EQUIP ALL equips exactly the shown set and the button then disappears;
      changing a protection by hand brings it back;
    - no battle, an equip cooldown, or nothing qualifying (all modules under

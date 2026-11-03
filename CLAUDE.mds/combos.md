@@ -589,8 +589,8 @@ harness checks every string of the current one exists in all of them.
 
 **A destination button, without a dependency.** `GO = {to, text}` names a
 destination; the button shows only if some feature has called
-`WhatsNewModal.provide(to, run)`. 5.0 announces the HUD editor (v5.1 keeps
-`NEWS_VERSION` at `5.0` so nobody sees it twice — `hud.md` → "Pointing users
+`WhatsNewModal.provide(to, run)`. 5.0 announces the HUD editor (v5.1 and v5.2
+keep `NEWS_VERSION` at `5.0` so nobody sees it twice — `hud.md` → "Pointing users
 at the editor" covers those who dismissed it unread), and
 `features/hud/main.js` provides `hudEditor` — the game's own navigation to
 Settings → Controls, then the editor (`hud.md` → "Getting there from the news

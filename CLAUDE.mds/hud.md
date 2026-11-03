@@ -210,7 +210,7 @@ three tank components were lateinit, so their property names sat in the bundle
 as strings (`vj("healthHudComponent")`), and that was the rule. `6a85fbcf`
 (Oct 2026) made them nullable (`var i=this.F;null==i||i.m(…)`), the strings
 vanished, and the bars and effects lost their roles without a single error.
-The injection order in the controller survived the change and holds on all 12
+The injection order in the controller survived the change and holds on all 13
 builds. The kill log, radar, chat and overdrive rules still hang on lateinit
 names, and so does the kill log's geometry (`getActionLogAreaInWindowCoordinates`,
 `killlog.js`); if one of them goes the same way, look for a `callableName`, an
@@ -218,7 +218,7 @@ enum name or a data-class string in the same method before reaching for code
 shape.
 
 **Verified** by `build/harnesses/test_hud_builds.js` on every bundle in
-`research/` (12 builds, Apr–Oct 2026): all names found, one add site per element
+`research/` (13 builds, Apr–Nov 2026): all names found, one add site per element
 and five for the status, and the same geometry in all of them. Two builds are
 also checked against live measurements — `7f05e212` (the developer's battle)
 and `f1de53fa` (the POC log) — to the offset. When a new build breaks it,
@@ -488,7 +488,7 @@ slider curve (0→0.75, 50→1, 100→1.5) and `battleUISize` comes from the tra
 | supplies | **the bundle** — right slot row, six slots | x, width and top edge exact |
 | chat | **the bundle** — 480×184, and the only element whose offset is a *fraction* of the screen (`18/1920` across, bottom edge at `.65`) rather than a constant. The axis ops in `layout.js` take an optional `frac` for it. Joined by the HTML input line under it. Its opacity goes through `chat_alpha.js` (see the catalogue) | — |
 | status | **the bundle, one text width excepted.** The timer is centred at `y = 16` in a `24` font; each score plate is the `62×24` image (the `100×24` one beside it is shown only in CTF) twelve pixels from the timer. The timer's own width is text (`"00:00"`), so it is taken as five glyphs of the font height — `268×24` in all: plate, timer, plate, one row. The `200×20` rect under the timer is a hit area, never drawn, and is not in the box | — |
-| kill log | **the bundle** (`killlog.js`). Its layout asks a lambda for its area in *window* coordinates (the lateinit `getActionLogAreaInWindowCoordinates`); the DESKTOP battle config hands it a helper that returns fixed fractions of the window — **x .7–.98, y .2–.5**, the same in all 12 builds (the MOBILE helper has its own). The node is that area divided by the UI scale and right-aligned to it, on `ey` anchored `(1, 0)`, so in pixels it is exactly the area at any scale: the recipe carries the size as `wf/hf`, a fraction of the screen over the scale. The rows are right-aligned text inside it, so its left 40% is never drawn: `inset: {left: .4}` in the catalogue, applied by `HudElements.visibleBox` | exact: logical box and pixel rect (`1304.8, 183.2, 521.92×274.8`) |
+| kill log | **the bundle** (`killlog.js`). Its layout asks a lambda for its area in *window* coordinates (the lateinit `getActionLogAreaInWindowCoordinates`); the DESKTOP battle config hands it a helper that returns fixed fractions of the window — **x .7–.98, y .2–.5**, the same in all 13 builds (the MOBILE helper has its own). The node is that area divided by the UI scale and right-aligned to it, on `ey` anchored `(1, 0)`, so in pixels it is exactly the area at any scale: the recipe carries the size as `wf/hf`, a fraction of the screen over the scale. The rows are right-aligned text inside it, so its left 40% is never drawn: `inset: {left: .4}` in the catalogue, applied by `HudElements.visibleBox` | exact: logical box and pixel rect (`1304.8, 183.2, 521.92×274.8`) |
 
 Two traps, both of which shipped wrong once and are worth remembering:
 
@@ -724,7 +724,7 @@ was (the garage, for the popup). We send exactly those two, with `CONTROL`.
 
 The output is not class names but **export-table entries**: for each of the
 five, its key in its module's `t.$_$` table and the **head** of its source (the
-whole function, up to 120 characters). All 12 builds, ~40 ms.
+whole function, up to 120 characters). All 13 builds, ~40 ms.
 
 **MAIN takes the functions from the module tables.** They are module-scoped:
 nothing reachable from the page holds them until the game itself navigates

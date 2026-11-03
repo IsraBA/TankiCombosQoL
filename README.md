@@ -171,7 +171,7 @@ each piece where you want it.
 **[➜ Install from the Chrome Web Store](https://chromewebstore.google.com/detail/tanki-online-combo-manage/aodkeckgccekmgmeddikfjgfnomalacm)**
 
 > **Updating from an older version?** v5.2 asks for **no new permissions** (nor
-> did v4.0, v4.1 or v5.0), so nothing needs re-approving. (If you are coming from before v3.0, that release
+> did v4.0, v4.1, v5.0 or v5.1), so nothing needs re-approving. (If you are coming from before v3.0, that release
 > added chat translation and did need permission for the translation service —
 > Chrome disables an extension until such a permission is approved. Click the
 > extensions (puzzle 🧩) icon in your toolbar and accept it; it happens once.)
@@ -296,8 +296,8 @@ Tanki Online or its publisher.
 ## 🏗️ Architecture
 
 Vanilla JavaScript, Manifest V3, no build step and no external libraries. Each
-feature is self-contained under `features/`; only the UI components and the
-bundle-reading pipeline are shared.
+feature is self-contained under `features/`; only the UI components, the
+bundle-reading pipeline and the Kotlin export tables are shared.
 
 ```
 ┌────────────────────── ISOLATED world ──────────────────────┐
@@ -314,8 +314,9 @@ bundle-reading pipeline are shared.
                            │ window.postMessage bridges
 ┌──────────────────────────┴───── MAIN world ─────────────────┐
 │  any game/ folder    shares the page's window                │
-│  combos  capture the garage state, dispatch the game's own    │
-│          Redux actions to equip                               │
+│  shared/game/kotlin.js  the Kotlin export tables ($_$)        │
+│  combos  read the garage state from the game's own store and  │
+│          dispatch the game's own Redux actions to equip       │
 │  advisor capture the battle state, rank the enemy turrets     │
 │  hud     one render hook: move, resize and fade each element  │
 │  translator/main/  captures the chat HUD, rewrites messages   │
@@ -330,8 +331,8 @@ bundle-reading pipeline are shared.
 
 Why three contexts: content scripts run in an isolated world by default, which is
 fine for DOM work, but reading the game's own state — the garage, the chat HUD,
-the battle roster — needs a hook on the page's own `Object.prototype`, which is
-MAIN-world only. And in MV3 a content-script `fetch` is bound by the page's CORS
+the battle roster — needs the page's own objects (a hook on `Object.prototype`,
+or the store the game exports), which only the MAIN world can reach. And in MV3 a content-script `fetch` is bound by the page's CORS
 policy, so the translation request has to happen in the service worker. One rule
 keeps it straight: **anything under a `game/` folder runs in MAIN.**
 
@@ -342,6 +343,9 @@ listed in both worlds' content-script blocks; each world gets its own copy on
 renamed on every update, so every feature finds what it needs by reading the
 game's script at run time — the extension carries no names of the game's
 internals at all — and `bundle.js` does that reading once for all of them.
+In MAIN, `game/kotlin.js` collects the export table of every Kotlin module as the
+game's script runs: through it combos reaches the game's store at any moment,
+with nothing to catch at the right time.
 
 ---
 
@@ -353,6 +357,7 @@ internals at all — and `bundle.js` does that reading once for all of them.
 ├── background.js              # service worker — translation fetch
 ├── shared/
 │   ├── bundle.js              # reads the game's script once for every feature's discovery
+│   ├── game/kotlin.js         # [MAIN] the Kotlin export tables, shared by combos and the HUD
 │   ├── icons.js               # SVG paths more than one feature draws
 │   └── components/            # switch, select, drawer, button, slider, dialog
 ├── features/
@@ -361,7 +366,7 @@ internals at all — and `bundle.js` does that reading once for all of them.
 │   │   ├── lib/               # constants (DOM selectors), utils, language, cleaner
 │   │   ├── discovery/         # find this build's minified names in the game's script
 │   │   ├── bridge/            # the pipe between the two JS worlds
-│   │   ├── capture/           # hold the game's live garage state
+│   │   ├── capture/           # read the game's live garage state, from its store
 │   │   ├── save/              # read the mounted loadout and store it
 │   │   ├── view/              # the combos UI: cards, lobby entry, panels
 │   │   ├── equip/             # apply a combo through the game's own actions
@@ -443,6 +448,7 @@ least one non-English game locale if you touched UI or selectors.
 | Symptom | Likely cause |
 | --- | --- |
 | COMBOS tab missing | game UI changed — update selectors in `features/combos/lib/constants.js` |
+| Equipping walks the garage tabs instead of being instant | the native path is off — in the game tab's console, `__CMB.internals.store()` and `__CMB.debug`; see CLAUDE.mds/debugging.md |
 | Items not equipping | name cleaning in `utils.js`, or ownership detection |
 | Clicks not registering | timing — adjust the waits in the equippers/navigators |
 | Chat not translating | bundle detection broke after a game update — see CLAUDE.mds/translator.md → "When a Tanki build breaks the translator" |

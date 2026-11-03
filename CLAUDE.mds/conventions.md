@@ -122,7 +122,7 @@ the bundle".
   reaching for shape.
 - **A minified name repeats across webpack modules.** The same short name is a
   class in one module and a function in another (the garage proxy's class name
-  was reused on six of twelve builds). Never take the first `indexOf` of the
+  was reused on six of the first twelve builds). Never take the first `indexOf` of the
   whole bundle: search inside the module of the anchor (`HudParse.moduleOf`,
   `importOf`, `exportOf`) or take the definition nearest the call site
   (`HudParse.fnOffsets`).
@@ -194,6 +194,10 @@ Two more traps from scripted edits:
   inserts `"\n"` into one leaves a file with both, which git and the harnesses
   read fine and which still diffs as noise. Normalise after writing, and check:
   a file must not contain both `\r\n` and a bare `\n`.
+- **`String.replace` reads `$` in the replacement.** `$&`, `` $` `` and `$'`
+  insert parts of the file: a replacement text containing `` `$_$` `` once pasted
+  copies of the whole document into itself. In a script, always pass a function
+  (`s.replace(a, () => b)`), never the text itself.
 - **Inline shell scripts eat backslashes.** A heredoc passed through the agent's
   shell tool can arrive with `\\` collapsed to `\`, so a regex or `"\t"` inside an
   inline Python/Node script silently means something else. Write such a script
@@ -217,7 +221,7 @@ Three steps, every time — **not only before a release** (rule 9 in
      harness — the extension has none either;
    - every feature that reads the game has two kinds of harness: one that runs its
      discovery on **every** bundle in `research/`, and one that runs its MAIN side
-     in a sandbox (traps, captures, the bridge).
+     in a sandbox (its traps or its store reads, the bridge).
 
    A harness that no longer matches the code is worse than no harness: it reports
    PASS for code it isn't running.
@@ -229,7 +233,31 @@ Three steps, every time — **not only before a release** (rule 9 in
    catches a file you added but never registered (which would simply never load)
    even when nothing is being released.
 
+## Releasing a version
+
+A version bump (`manifest.json` → `version`) is never just the number. In the
+same round, before the commit:
+
+1. **Bring every `.md` file in the project up to date** — `CLAUDE.md`, every
+   file in `CLAUDE.mds/`, `README.md` and everything in `docs/` — until each one
+   describes the code *as it is now*. Read them, don't only grep: a stale
+   paragraph is usually not wrong in a way a search finds (a mechanism that was
+   replaced, a "known limitation" that was fixed, a check count, a list of
+   verified builds). What to look for:
+   - every file, folder, function, debug field or console helper named in a doc
+     still exists under that name;
+   - what a doc calls expected or a known limitation is still true;
+   - counts are current: harness files and checks (`debugging.md`), bundles each
+     harness verified ("all 13 builds"), manifest blocks;
+   - the version is right everywhere it appears: the README badge and version
+     history, the "no new permission" lists in `README.md`, `docs/STORE.md` and
+     `docs/PACKAGING.md`, the "current" release and its "What's new" draft in
+     `docs/STORE.md`, and `docs/PRIVACY.md` (its date) if data handling changed.
+2. Then the usual end of a round: harnesses, `make-zip.ps1` (it builds the zip
+   under the new version).
+
 ## Git
 
 - Commit messages in English, descriptive body, and:
-  `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>`
+  the `Co-Authored-By:` line the session's attribution gives (for example
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).

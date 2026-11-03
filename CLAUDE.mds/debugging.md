@@ -17,7 +17,7 @@ __CMB.index(); // the flat garage index (what the migrator consumes)
 __CMB.state(); // the garage state, read from the store right now (for poking around)
 __CMB.internals.store(); // the game's store itself — null = not built yet, or its discovery failed
 __CMB.names(); // the minified name-set in use for this build
-__CMB.debug; // counters: captures, reads, dispatch counts, lastError, …
+__CMB.debug; // {discovered, storeReached, reads, dispatch counts, lastError, …}
 __CMB.internals.mountCooldown(); // {known, active, msLeft} — the equip cooldown
 
 // combos — DOM side (ISOLATED)
@@ -33,6 +33,7 @@ TankiQoL.WhatsNewModal.reset();
 // advisor — battle probe (MAIN world). Prints nothing; pull on demand.
 __ADV.debug; // {rosterCaptures, battleCaptures, localCaptures, userCaptures, skipped, lastError}
 __ADV.raw(); // {battle, roster, local, selfId, turrets[], users[]} — state + ranking
+__ADV.internals.self(); // who is "me" — the trapped User, else read from combos' store
 
 // HUD editor (MAIN world)
 __HUD.state();     // {layout, uiSize, scale, inBattle, rootFontPx, dpr}
@@ -121,7 +122,7 @@ own console context instead.
 There is no test framework here. What exists is **`build/harnesses/`** — plain
 `node <file>` scripts, no dependencies, that run the _shipped_ code offline
 against the bundles in `../../../research/`. They live under `build/`, so they
-never reach the store zip. ~960 checks across 29 files (plus three helpers:
+never reach the store zip. ~1,050 checks across 31 files (plus three helpers:
 `fake_dom.js`, a shared minimal DOM the UI harnesses build real elements in;
 `game_names.js`, which runs the shipped discovery on the newest bundle — the
 extension has no names of its own, so the sandbox harnesses get theirs the same
