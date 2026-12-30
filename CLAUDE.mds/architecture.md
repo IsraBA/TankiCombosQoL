@@ -51,7 +51,7 @@ JSON has no comments, so the reasoning lives here. **Do not merge these blocks.*
 | 3 | `shared/game/kotlin.js` + every combos `game/` file | `document_start` | MAIN | Needs the page's own `window`: it reads the game's store. Must be `document_start` because `kotlin.js` has to collect the Kotlin export tables as the bundle creates them — the only thing combos ever catches, and it needs no names. |
 | 3a | `shared/bundle.js` + advisor `recon/discover.js` + `recon/detect.js` | `document_start` | ISOLATED | The advisor's trap-field discovery — needs `chrome.storage` for its cache. Kept out of block 2 for the same removability reason as 3b. |
 | 3b | advisor `recon/game/` + `bridge/game/` | `document_start` | MAIN | Same trap technique for the battle state. Kept out of block 3 — a different feature must stay separately removable. |
-| 3c | HUD `model/elements.js` + `capture/game/` + `apply/game/` + `bridge/game/` | `document_start` | MAIN | Traps the HUD root and the battle settings, and shadows the two render methods — all of it must be armed before a battle builds its HUD. It starts with `shared/game/kotlin.js` too (the navigation to Settings → Controls takes its functions from the export tables); block 3 has already defined it, so this copy returns at once. Within `apply/game/`, `overrides.js` and `push.js` come before `transform.js`, which calls them. Its own block for the same removability reason as 3a/3b. |
+| 3c | HUD `model/elements.js` + `capture/game/` + `apply/game/` + `bridge/game/` | `document_start` | MAIN | Traps the HUD root, the battle settings and the game settings (are emojis on), and shadows the two render methods — all of it must be armed before a battle builds its HUD. It starts with `shared/game/kotlin.js` too (the navigation to Settings → Controls takes its functions from the export tables); block 3 has already defined it, so this copy returns at once. Within `apply/game/`, `overrides.js` and `push.js` come before `transform.js`, which calls them. Its own block for the same removability reason as 3a/3b. |
 | 3d | `shared/bundle.js` + HUD `model/layout.js` + `discovery/` | `document_start` | ISOLATED | Reads this build's names, add sites, geometry and the way to Settings → Controls out of the bundle and posts the names to 3c — early, for the same reason as block 2: the BattleSettings trap has to be on the right field before the game builds its settings. Defines `TankiQoL.HudRecipes`, which block 5 reads. `layout.js` comes first: the geometry is composed with it. |
 | 4 | translator `main/` | `document_start` | MAIN | Same, for the chat HUD. |
 | 5 | `shared/` + combos (DOM side) + advisor (model + view) + HUD (model, dom, editor) | `document_idle` | ISOLATED (default) | Pure DOM work that only makes sense once the page exists. Its internal order is the dependency chain below. The advisor loads after combos because it calls `InstantLoader`; the HUD editor loads last because it uses the shared components and combos' selectors. |
@@ -119,7 +119,7 @@ a feature must not scatter loose generic keys into it.
 | `local` | `advisorFields:v<N>:<bundle url>` | advisor | cached per-build trap fields |
 | `local` | `hudLayout` | HUD editor | per-layout element preferences + the measured geometry (shape in `hud.md`) |
 | `local` | `hudNews` | HUD editor | `{visited, bannerClosed}` — the pointers to the editor (`hud.md` → "Pointing users at the editor") |
-| `local` | `hudGame:v<N>:<bundle url>` | HUD editor | cached per-build names + add sites (what MAIN gets) |
+| `local` | `hudGame:v<N>:<bundle url>` | HUD editor | cached per-build names + add sites + the chat's emoji pass (what MAIN gets) |
 | `local` | `hudRecipes:v<N>:<bundle url>` | HUD editor | cached per-build geometry discovery |
 | `local` | `hudNavigation:v<N>:<bundle url>` | HUD editor | cached per-build way to Settings → Controls (export-table keys + source heads) |
 | `local` | `hudConstants:v<N>:<bundle url>` | translator | cached per-build discovery result |
@@ -322,7 +322,7 @@ features/hud/                  # the battle HUD editor — see hud.md
 ├── model/                     # pure — catalogue, geometry, replay, push, overlap, undo
 ├── discovery/                 # names, add sites, geometry and the way to Settings → Controls (TankiQoL.HudParse)
 ├── capture/game/              # [MAIN] the HUD root, the layout, the measurements
-├── apply/game/                # [MAIN] overrides + push + the single render hook; chat alpha; navigation
+├── apply/game/                # [MAIN] overrides + push + the single render hook; the chat's alpha and emoji images; navigation
 ├── dom/                       # the HTML elements: catalogue, hidden copy, live apply
 ├── bridge/                    # its own pipe, tagged __hud
 └── editor/                    # the settings button (and the way there), the screen, stage, shapes, drag

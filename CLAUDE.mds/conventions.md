@@ -248,7 +248,7 @@ same round, before the commit:
      still exists under that name;
    - what a doc calls expected or a known limitation is still true;
    - counts are current: harness files and checks (`debugging.md`), bundles each
-     harness verified ("all 13 builds"), manifest blocks;
+     harness verified ("all 14 builds"), manifest blocks;
    - the version is right everywhere it appears: the README badge and version
      history, the "no new permission" lists in `README.md`, `docs/STORE.md` and
      `docs/PACKAGING.md`, the "current" release and its "What's new" draft in

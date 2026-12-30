@@ -36,7 +36,7 @@ __ADV.raw(); // {battle, roster, local, selfId, turrets[], users[]} — state + 
 __ADV.internals.self(); // who is "me" — the trapped User, else read from combos' store
 
 // HUD editor (MAIN world)
-__HUD.state();     // {layout, uiSize, scale, inBattle, rootFontPx, dpr}
+__HUD.state();     // {layout, showButtonLabels, showEmoji, uiSize, scale, inBattle, rootFontPx, dpr}
 __HUD.nodes();     // every top-level element: ctor, the adder's offset, the role it mapped to
 __HUD.groups();    // element id -> the nodes it gathers
 __HUD.measure();   // the geometry record the editor replays (also pushed automatically)
@@ -56,7 +56,7 @@ TankiQoL.HudEditor.open();        // opens it without the Settings button
 TankiQoL.HudSettingsButton.goTo(); // what the news popup's button does: Settings → Controls, then the editor
 TankiQoL.HudRecipes.get();        // the geometry read out of the bundle, per layout
 TankiQoL.HudRecipes.get().covered;                // which elements it managed to read
-TankiQoL.HudRecipes.get().game;                   // {names, offsets} sent to MAIN for this build
+TankiQoL.HudRecipes.get().game;                   // {names, offsets, chatEmoji} sent to MAIN for this build
 TankiQoL.HudRecipes.forLayout("default").radar;   // one element's recipe
 TankiQoL.HudRects.forLayout("default");           // the rects the editor draws
 TankiQoL.HudRects.pivots();                       // …and what MAIN turns about
@@ -104,6 +104,8 @@ own console context instead.
 | the advisor block never appears in the protection tab                     | check `__ADV.raw()`: `battle` not loaded (no battle), the equip cooldown is active, or no module passes the 30% bar. `__ADV.debug` counters at 0 mean the traps never fired — a new build rotated the field names AND discovery failed: `discovered === false` means `recon/detect.js` never delivered (fetch failed, or `discover()` returned null — run `test_advisor_discover.js` on the new bundle) |
 | advisor slots show item boxes instead of the small turret icons           | the icon harvest from the game's list found nothing (virtualised list?) and the fallback images are in use — cosmetic, `panel_render.js` `harvestIcons`                                          |
 | the HUD editor's screen is empty ("enter a battle once")                  | no geometry at all: discovery returned nothing (`TankiQoL.HudRecipes.get()` is `null` — run `test_hud_builds.js` on the new bundle) **and** neither the geometry seed (`model/seed.js`) nor a measurement covers this layout |
+| empty frames over the other elements in the HUD editor                     | a recipe is missing, so a battle measurement is drawn instead: an anchor in `discovery/` broke on a new build (`ee3e6f05` did it to the slot rows and the chat). Compare `TankiQoL.HudRecipes.get().covered` with the catalogue and run `test_hud_builds.js` on the new bundle — `hud.md` → "What a failed discovery looks like" |
+| the chat's emoji images stay behind when the chat is moved or faded        | `TankiQoL.HudRecipes.get().game.chatEmoji` — `null` means `P.chatEmoji` (`texts.js`) no longer finds the painter's emoji pass; `hud.md` → "The emoji images in the chat" |
 | the HUD editor shows some elements but not others                         | `TankiQoL.HudRecipes.get().covered` lists what discovery read; the rest come from the geometry seed (`model/seed.js`) or a battle measurement. A missing canvas element means its extractor in `discovery/` stopped matching |
 | another extension's battle-HUD tweaks stop working (e.g. Tanki Tweaks' Tab table turns half-transparent) | something of ours put a game class name of the battle HUD on the page — they watch the document for them. The hidden copy must use `HudDomCatalog.ghostClass` names only (`cme_` + the game's name) |
 | nothing moves in battle although the editor saved it                      | `__HUD.nodes()` — if `role` is `null` everywhere, the add-site table is wrong for this build. `__HUD.debug.names === null` means discovery never delivered: nothing is trapped at all. Check `TankiQoL.HudRecipes.get()` (null = `engine.js` failed), and run `test_hud_builds.js` with the new bundle in `research/` — it names the anchor that broke |
@@ -122,7 +124,7 @@ own console context instead.
 There is no test framework here. What exists is **`build/harnesses/`** — plain
 `node <file>` scripts, no dependencies, that run the _shipped_ code offline
 against the bundles in `../../../research/`. They live under `build/`, so they
-never reach the store zip. ~1,050 checks across 31 files (plus three helpers:
+never reach the store zip. ~1,110 checks across 31 files (plus three helpers:
 `fake_dom.js`, a shared minimal DOM the UI harnesses build real elements in;
 `game_names.js`, which runs the shipped discovery on the newest bundle — the
 extension has no names of its own, so the sandbox harnesses get theirs the same
@@ -209,7 +211,8 @@ stranger module with the same keys first in line, the store holder with its
   browser can.
 - **`test_hud_builds.js`** — the whole HUD discovery on **every** bundle in
   `research/`: every name MAIN needs, one add site per element (five for the
-  status), the full geometry, identical across builds; `7f05e212` and
+  status), the full geometry, identical across builds but for the slot rows since
+  `ee3e6f05` (the emoji slot, and the same rows without it); `7f05e212` and
   `f1de53fa` against the offsets measured live, and `names.js` carrying no
   names. Also the way to Settings → Controls: all five functions found, each of
   the expected shape, and each head occurring once in the bundle (so MAIN cannot
@@ -255,7 +258,8 @@ stranger module with the same keys first in line, the store holder with its
   it was given, a draw inside a layout pass is left alone, and the bridge
   answers — that nothing is trapped before the names arrive, and that newer
   names (`hudGame`) re-arm the traps on the new fields and drop the old ones,
-  while a partial set is ignored. The editor one drives the stage
+  while a partial set is ignored. It also runs the game's own chat emoji pass, cut
+  out of the newest bundle, against `chat_emoji.js`. The editor one drives the stage
   over the fake DOM: drag, the 5 px click threshold, snapping, overlap refusal,
   edge clamping, locked elements, the push, undo and reset.
 - **`test_hud_dom.js`** — the HTML elements and the chat's opacity, on a fake
@@ -263,7 +267,8 @@ stranger module with the same keys first in line, the store holder with its
   translate/scale/opacity about the right origin (the chat input about the
   chat's pivot); the hidden copy carries the game's class names only behind
   `cme_`, and the live selectors never match it; the chat's shaders get the
-  opacity uniform and no other program is touched.
+  opacity uniform and no other program is touched — except the emoji images' own,
+  and only while the chat is drawing them.
 - **`test_components.js`** — the shared button, slider and dialog, plus the two
   modals that now run on them. Guards that every way of closing a dialog fires
   `onClose` exactly once and removes its Escape listener.

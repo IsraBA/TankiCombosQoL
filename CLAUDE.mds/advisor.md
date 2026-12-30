@@ -87,7 +87,7 @@ carried is removed, and a field left with no marker comes off
 only from the bundle"). `test_advisor_probe.js` guards all of it.
 
 The invariant discovery leans on — ctor order == `toString` order, and the
-field counts (13/27/2/32) — held on 13/13 bundles (41560f11 … 289a5d50);
+field counts (13/27/2/32) — held on 14/14 bundles (41560f11 … ee3e6f05);
 `build/harnesses/test_advisor_discover.js` re-checks every bundle in
 `research/`.
 

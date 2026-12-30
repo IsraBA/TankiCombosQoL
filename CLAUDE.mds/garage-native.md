@@ -165,7 +165,7 @@ The **low-level** actions are the ones the reducer branches on with `instanceof`
 server. We dispatch those and reimplement whatever the thunk did on top.
 
 Every action class we dispatch lives in the lobby UI module (`10032`) and is
-exported from it, so its constructor is in a `$_$` table (checked on all 13
+exported from it, so its constructor is in a `$_$` table (checked on all 14
 builds by `verify_shipped.js`). Before Nov 2026 the subscribed ones were found by
 walking the store's object graph from the captured proxy, and the select thunk
 only by trapping the first one the game built.
@@ -354,10 +354,11 @@ warm cache that window is milliseconds after the bundle URL appears, on a cold
 one about a second; either way it closes long before the garage is on screen,
 and nothing the game built in it is missed.
 
-**Verified on all 13 bundles in `../../../research/`:**
+**Verified on all 14 bundles in `../../../research/`:**
 
 | build | store getter · dispatch · state | mountedItems | mounted | mountIndex |
 |---|---|---|---|---|
+| ee3e6f05 | `bav` · `oas` · `nas_1` | `gqd_1` | `vrh_1` | `wrh_1` |
 | 289a5d50 | `fat` · `saq` · `raq_1` | `yq5_1` | `mra_1` | `nra_1` |
 | 6a85fbcf | `dat` · `qaq` · `paq_1` | `wq5_1` | `kra_1` | `lra_1` |
 | 8f7f4827 | `dar` · `qao` · `pao_1` | `ypz_1` | `yr3_1` | `zr3_1` |

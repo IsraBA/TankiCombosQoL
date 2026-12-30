@@ -5,7 +5,7 @@
 
   **Quality-of-life browser extension for Tanki Online**
 
-  [![Version](https://img.shields.io/badge/version-5.2-blue.svg)](manifest.json)
+  [![Version](https://img.shields.io/badge/version-5.3-blue.svg)](manifest.json)
   [![Manifest](https://img.shields.io/badge/manifest-v3-green.svg)](manifest.json)
 
 </div>
@@ -123,9 +123,9 @@ each piece where you want it.
   editor replaces the settings screen with a placeholder version of the battle
   screen, the way the mobile client's control editor works.
 - **Drag to move, two sliders to resize (50-300%) and fade (0-100%)** — the
-  radar, the battle score and timer, the kill feed, the supplies, the grenade
-  and nuclear slots, the overdrive, the health and energy bars, the active
-  effects, the chat (its text fades too), your name/rank/XP, the top-right
+  radar, the battle score and timer, the kill feed, the supplies, the grenade,
+  nuclear and emoji slots, the overdrive, the health and energy bars, the active
+  effects, the chat (its text and emojis fade too), your name/rank/XP, the top-right
   buttons and the FPS counter.
 - **Drawn with the game's own artwork**, at your real resolution and UI scale,
   so what you place is where it lands in battle.
@@ -170,8 +170,8 @@ each piece where you want it.
 
 **[➜ Install from the Chrome Web Store](https://chromewebstore.google.com/detail/tanki-online-combo-manage/aodkeckgccekmgmeddikfjgfnomalacm)**
 
-> **Updating from an older version?** v5.2 asks for **no new permissions** (nor
-> did v4.0, v4.1, v5.0 or v5.1), so nothing needs re-approving. (If you are coming from before v3.0, that release
+> **Updating from an older version?** v5.3 asks for **no new permissions** (nor
+> did v4.0, v4.1, v5.0, v5.1 or v5.2), so nothing needs re-approving. (If you are coming from before v3.0, that release
 > added chat translation and did need permission for the translation service —
 > Chrome disables an extension until such a permission is approved. Click the
 > extensions (puzzle 🧩) icon in your toolbar and accept it; it happens once.)
@@ -452,11 +452,16 @@ least one non-English game locale if you touched UI or selectors.
 | Items not equipping | name cleaning in `utils.js`, or ownership detection |
 | Clicks not registering | timing — adjust the waits in the equippers/navigators |
 | Chat not translating | bundle detection broke after a game update — see CLAUDE.mds/translator.md → "When a Tanki build breaks the translator" |
-| HUD arrangement not applied in battle | the HUD discovery missed a game update — run `build/harnesses/test_hud_builds.js` on the new bundle; see CLAUDE.mds/debugging.md |
+| HUD arrangement not applied in battle, or empty frames in the editor | the HUD discovery missed a game update — run `build/harnesses/test_hud_builds.js` on the new bundle; see CLAUDE.mds/debugging.md |
 
 ---
 
 ### Version history
+
+**v5.3** — Keeps the HUD editor working after the game update that added battle
+emojis: the new emoji slot is part of the editor and moves with its group, and
+emojis in the chat follow the chat's position, size and transparency. No new
+permissions.
 
 **v5.2** — Equipping a combo works natively from the very first load, even right
 after a game update, instead of sometimes walking the garage UI until a

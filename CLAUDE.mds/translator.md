@@ -255,8 +255,7 @@ replaces the trap, and the old one comes off `Object.prototype` (`architecture.m
 battle, so the translator's place in the discovery queue (after the HUD names,
 combos and the advisor) costs nothing. Cached as `hudConstants:v<N>:<url>`.
 **Verified on all 14 bundles** by `build/harnesses/test_translator_discover.js`
-(the table was written before `289a5d50`, which passes too: class `BMn`, offset
-`n1gi_1`):
+(`289a5d50` is not in the table and passes too: class `BMn`, offset `n1gi_1`):
 
 | build | class | append | finalize | evict | offset | count | ptr |
 |---|---|---|---|---|---|---|---|

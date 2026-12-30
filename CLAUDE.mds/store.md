@@ -116,6 +116,10 @@ The zip lands in `build/dist/tanki-combos-qol-v<version>.zip`.
      `__HUD.nodes()` gives every element a `role` (not `null`);
    - drag one, resize it, fade it → enter a battle and confirm it matches,
      the chat's text fading too;
+   - **emojis**: the emoji slot is last in the left group (default layout) or in
+     the row (centred) and moves with it in battle; turn emojis off in the game's
+     settings and it is gone from the editor. Move, resize and fade the chat,
+     then send an emoji: its image sits by the name, at the text's opacity;
    - drag one onto another → red outline, the move is dropped; drag near the
      screen's centre lines → it snaps, with a guide line;
    - grow one that sits against a screen edge → it slides inside rather than

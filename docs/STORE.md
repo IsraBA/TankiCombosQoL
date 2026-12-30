@@ -32,16 +32,21 @@ The extension is already published with 500+ users, so every upload is an
   point to it, for players who dismissed the note unread. **No new permission
   and no new data transfer** — the two new flags are local storage. Only
   "What's new" needs text.
-- **v5.2** (current, Nov 2026): equipping no longer depends on winning a race
+- **v5.2** (Nov 2026): equipping no longer depends on winning a race
   against the game at load time — combos reads the game's store through the
   Kotlin export tables instead of trapping the garage proxy, so it works on the
   first load of a new game build; the advisor reads the player's own profile the
   same way. **No new permission, no new data transfer, nothing new stored.**
   Only "What's new" needs text.
+- **v5.3** (current, Dec 2026): repairs the HUD editor for the game update
+  `ee3e6f05`, which added battle emojis — the emoji slot joins the editor, and
+  the emoji images in the chat follow a moved, resized or faded chat. **No new
+  permission, no new data transfer, nothing new stored.** Only "What's new"
+  needs text.
 
 ## 1. Read this first: what changes for existing users
 
-**v4.0, v4.1, v5.0, v5.1 and v5.2 grant no new permission.** `permissions` is unchanged and
+**v4.0, v4.1, v5.0, v5.1, v5.2 and v5.3 grant no new permission.** `permissions` is unchanged and
 `host_permissions` only ever *shrank* — the two dead Lingva hosts were dropped
 when the translation backend was repaired (Sep 2026); `translate.googleapis.com`
 is the sole remaining translation host. Dropping a host is not a privilege
@@ -75,7 +80,7 @@ In-extension, v4.0 announced itself: opening the COMBOS tab after the update
 showed a one-time note of what changed, and the lobby button carried a badge
 until it was seen. **v5.0 announces the HUD editor** the same way:
 `NEWS_VERSION` in `view/panels/whats_new_modal.js` is `5.0`, with a **Take me
-there** button that opens the editor. **v5.1 keeps it at `5.0` on purpose** —
+there** button that opens the editor. **v5.1 and every release since keep it at `5.0` on purpose** —
 raising it would show the same note again to everyone who already saw it.
 Because a popup is easy to dismiss unread, v5.1 adds yellow dots (lobby
 Settings → CONTROLS → HUD EDITOR) and a small banner in the combos tab that keep
@@ -156,7 +161,13 @@ come back:
   covers an extension that reads and redraws battle chat and reads the battle
   roster.
 
-### "What's new" field for v5.2  (current upload — draft, review before pasting)
+### "What's new" field for v5.3  (current upload — draft, review before pasting)
+
+```
+Fixes the HUD editor after the latest game update, which added battle emojis. The new emoji slot is now part of the editor and moves together with its group, and emojis in the chat follow the chat when you move, resize or fade it. No new permissions.
+```
+
+### "What's new" field for v5.2  (already published — kept for reference)
 
 ```
 Fixes combos sometimes equipping by clicking through the garage (and the recommended protections not working) on the first load after a game update, until you refreshed the page. Combos now equip instantly every time. No new permissions.
@@ -216,7 +227,7 @@ and only affect featuring.
 ## 3. The "Privacy" tab, field by field
 
 **v5.0 changed the three texts below**, which list what the extension does and
-now include the HUD editor (drafts — review before pasting). **v5.1 and v5.2 change none
+now include the HUD editor (drafts — review before pasting). **v5.1, v5.2 and v5.3 change none
 of them** — the editor pointers are UI, and their two flags are local
 preferences, already covered by the storage text. The dashboard's
 Privacy tab has **one** justification box for host permissions — not one per
@@ -257,7 +268,7 @@ equipment and scores, which sounds like it should — but it is read from state 
 game already sent to this browser, used to render a panel, and never transmitted,
 so it is not *collected* data in the dashboard's sense. Nothing new to tick.
 **v5.0 changes nothing here either**: the HUD arrangement is the user's own
-preference, kept in local storage and never sent anywhere. Nor do v5.1 and v5.2.
+preference, kept in local storage and never sent anywhere. Nor do v5.1, v5.2 and v5.3.
 
 The declaration, as set at v3.0 and still correct:
 
