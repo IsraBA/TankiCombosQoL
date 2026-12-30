@@ -1,6 +1,6 @@
 // features/hud/apply/game/chat_alpha.js  [MAIN world]
 
-// שקיפות הצ'אט: uniform בשתי תוכניות ה-shader שלו. הרציונל: CLAUDE.mds/hud.md
+// שקיפות הצ'אט: uniform בתוכניות ה-shader שלו, ובתמונות האימוג'י. הרציונל: CLAUDE.mds/hud.md
 (function () {
   "use strict";
 
@@ -76,11 +76,22 @@
       return useProgram.call(this, program);
     };
 
+    // התוכנית של תמונות האימוג'י משותפת; כל מי שמצייר בה קובע alpha
+    const images = new WeakMap();    // program -> המיקום של alpha
+    function fadeImage(gl, program) {
+      if (!images.has(program)) images.set(program, gl.getUniformLocation(program, "alpha"));
+      const at = images.get(program);
+      if (at) gl.uniform1f(at, I.opacityOf("chat"));
+    }
+
     // לפני כל ציור: ברירת המחדל 0 הייתה מעלימה
     function before(gl) {
       const program = current.get(gl);
       const u = program && tracked.get(program);
-      if (!u) return;
+      if (!u) {
+        if (program && I.chatDrawing) fadeImage(gl, program);
+        return;
+      }
       const alpha = I.opacityOf ? I.opacityOf("chat") : 1;
       gl.uniform1f(u.alpha, alpha);
       gl.uniform1f(u.premul, gl.getParameter(gl.BLEND_SRC_RGB) === gl.ONE ? 1 : 0);

@@ -101,9 +101,9 @@
     return best;
   }
 
-  // BattleSettings: סדר ה-toString זהה לסדר הבנאי
-  function settingsTrap(src) {
-    const m = P.unique(reg(ID, "\\(", G, "\\)\\.toString=function\\(\\)\\{return\"BattleSettings\\((.*?)\"\\}"), src);
+  // מחלקת הגדרות: סדר ה-toString זהה לסדר הבנאי
+  function settingsTrap(src, name) {
+    const m = P.unique(reg(ID, "\\(", G, "\\)\\.toString=function\\(\\)\\{return\"", name, "\\((.*?)\"\\}"), src);
     if (!m) return null;
     const ts = (m[2].match(/this\.[\w$]+_1/g) || []).map((f) => f.slice(5));
     const seq = P.ctorFields(src, m[1], m.index);
@@ -123,10 +123,10 @@
     const layout = view && commonest(reg("\\.", G, "\\(", ID, "\\.", esc(view[1]), ","), src);
     // מצב הקרב מוסיף את חלקיו דרך מתודה משלו
     const statusAdd = commonest(reg("\\.", G, "=function\\(t\\)\\{t\\.", esc(hud.rootAdd), "\\(this\\."), src);
-    const trap = settingsTrap(src);
-    if (!px || !layout || !statusAdd || !trap) return null;
+    const trap = settingsTrap(src, "BattleSettings"), gameTrap = settingsTrap(src, "GameSettings");
+    if (!px || !layout || !statusAdd || !trap || !gameTrap) return null;
     return Object.assign({}, svc, r, sc, hud, {
-      toPixels: px[1], strategy: px[2], layout, statusAdd, settingsTrap: trap,
+      toPixels: px[1], strategy: px[2], layout, statusAdd, settingsTrap: trap, gameSettingsTrap: gameTrap,
     });
   };
 })();

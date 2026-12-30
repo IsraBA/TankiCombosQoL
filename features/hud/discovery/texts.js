@@ -18,7 +18,7 @@
     ).exec(src);
     if (!m) return null;
     const k = re(
-      "case 0:case 1:var ", ID, "=", ID, "\\(", ID, "\\(\\)\\)\\.", ID, "\\((", ID, ")\\);", ID, "\\(this,", ID, "," + NUM + "," + NUM + "\\)"
+      "case 0:case 1:var ", ID, "=", ID, "\\(", ID, "\\(\\)\\)\\.", ID, "\\((", ID, ")\\);(?:this\\.", ID, "=-?[\\d.]+,)*", ID, "\\(this,", ID, "," + NUM + "," + NUM + "\\)"
     ).exec(src);
     if (!k || !kinds[k[1]]) return null;
 
@@ -30,6 +30,20 @@
       y: { op: "top", off: -h, frac: Number(m[5]) },
     };
     return { default: recipe, centered: Object.assign({}, recipe) };
+  };
+
+  // מעבר האימוג'ים של הצ'אט: x לוגי, ושבר מגובה המסך. null בבילד בלי אימוג'ים
+  P.chatEmoji = function (src, names) {
+    const pass = P.unique(reg(
+      "=t\\.(", ID, ")\\.", esc(names.x), "\\(\\)-", ID, ",", ID, "=t\\.\\1\\.(", ID, ")\\*", ID, "\\.", ID, "\\.", esc(names.h),
+      "\\(\\)\\+t\\.\\1\\.", ID, "\\*", ID, ","
+    ), src);
+    if (!pass) return null;
+    // מתודת הציור שהמעבר יושב בה: האחרונה שלפניו
+    const from = Math.max(0, pass.index - 4000);
+    const heads = [...src.slice(from, pass.index).matchAll(reg("\\(", ID, "\\)\\.(", ID, ")=function\\(t,n\\)\\{"))];
+    if (!heads.length) return null;
+    return { draw: heads[heads.length - 1][1], owner: pass[1], bottom: pass[2] };
   };
 
   // ---- מצב הקרב ----

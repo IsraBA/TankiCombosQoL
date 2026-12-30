@@ -8,13 +8,14 @@
   const P = (window.TankiQoL.HudParse = window.TankiQoL.HudParse || {});
 
   // גרסת הפלט; עולה יחד עם CACHE_VERSION ב-detect.js
-  const V = 15;
+  const V = 17;
 
   // enum של סלוט -> אייקון; אוגמנט = סלוט ריק
   const SLOT_ICON = {
     NUCLEAR: "nuclear", GRENADE: "grenade",
     FIRST_AID: "Repair", DOUBLE_ARMOR: "Shield", DOUBLE_DAMAGE: "DoubleDamage",
     NITRO: "Speed", MINE: "Mine", GOLD_BOX: "GoldBox",
+    EMOJI: "emojiCooldownHudElementEnabled",
   };
 
   // תיבת בן בשברי האב; שתיהן באותו עוגן ובאותו קצה
@@ -60,7 +61,7 @@
   }
 
   // הרימונים ברגילה, והשורה האחת בממורכזת; הטבעת בשתיהן
-  function supplies(parts, nuke, rows) {
+  function supplies(nuke, rows) {
     const L = P.L();
     const { left, right, total, slot, gap } = rows.counts;
     // הקשת הנראית, לא רקע ההבזק השקוף
@@ -70,7 +71,6 @@
     if (gBox) {
       gBox.parts = slotParts(gBox, rows.left, left, slot, gap, rows.slots.left);
       if (ring) gBox.parts.push(Object.assign({ kind: "ring" }, fraction(gBox, ring.default)));
-      parts.grenades = { default: gBox, centered: null };
     }
 
     // בממורכזת הטבעת עוקבת אחרי הסלוט שלה
@@ -88,7 +88,17 @@
       cBox.parts = slotParts(cBox, rows.centered, total, slot, gap, rows.slots.centered);
       if (ringC) cBox.parts.push(Object.assign({ kind: "ring" }, fraction(cBox, ringC)));
     }
-    parts.supplies = { default: rBox, centered: cBox };
+    return { grenades: gBox && { default: gBox, centered: null }, supplies: { default: rBox, centered: cBox } };
+  }
+
+  // המתכון עם סלוט האימוג'י, ובתוכו noEmoji: אותו מתכון בלעדיו
+  function supplyParts(nuke, rows) {
+    const out = supplies(nuke, rows);
+    if (!rows.noEmoji) return out;
+    const off = supplies(nuke, rows.noEmoji);
+    if (out.grenades && off.grenades) out.grenades.default.noEmoji = off.grenades.default;
+    if (out.supplies.centered && off.supplies.centered) out.supplies.centered.noEmoji = off.supplies.centered;
+    return out;
   }
 
   // ל-MAIN: השמות ומיפוי אתרי ההוספה; נשלח לפני שאר הגילוי
@@ -96,7 +106,7 @@
     const names = P.engine(src);
     if (!names) return null;
     const { factory, nodeAdd, nodeRemove, ...engine } = names;
-    return { names, game: { names: engine, offsets: P.offsets(src, names) } };
+    return { names, game: { names: engine, offsets: P.offsets(src, names), chatEmoji: P.chatEmoji(src, names) } };
   }
 
   // {v, game, kinds, covered, layouts, assets} — או null; first = discoverGame
@@ -126,7 +136,7 @@
 
     if (rad) parts.overdrive = P.overdrive(src, kinds, call, rad.hudTypes);
     const rows = P.supplyRows(src, kinds);
-    if (rows) supplies(parts, P.nuclear(src, kinds, call), rows);
+    if (rows) Object.assign(parts, supplyParts(P.nuclear(src, kinds, call), rows));
 
     // הכפתור יושב במרכז תיבת ההילה
     if (parts.overdrive && parts.overdrive.button) {

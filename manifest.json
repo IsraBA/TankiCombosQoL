@@ -124,6 +124,7 @@
         "features/hud/apply/game/push.js",
         "features/hud/apply/game/transform.js",
         "features/hud/apply/game/chat_alpha.js",
+        "features/hud/apply/game/chat_emoji.js",
         "features/hud/apply/game/navigate.js",
         "features/hud/bridge/game/bridge_main.js"
       ],

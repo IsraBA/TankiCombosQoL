@@ -245,6 +245,8 @@ feature), and regexes out the HUD name-set. Anchors:
   matching finalize's (sanity check).
 - **render methods** = single-arg methods on the class calling BOTH the append
   and finalize fns (the 2-arg resize method is excluded by the arity filter).
+  Four until `ee3e6f05`, which added a fifth for a player's emoji: its argument
+  has no text, so it is recorded and replayed in order but never translated.
 
 The trap field is the **offset object**. `chat.js` has no names of its own:
 `D` is `null` and no trap exists until `hudConstants` arrives; a newer set
@@ -252,12 +254,13 @@ replaces the trap, and the old one comes off `Object.prototype` (`architecture.m
 → "Names come only from the bundle"). The chat HUD is only built on entering a
 battle, so the translator's place in the discovery queue (after the HUD names,
 combos and the advisor) costs nothing. Cached as `hudConstants:v<N>:<url>`.
-**Verified on all 13 bundles** by `build/harnesses/test_translator_discover.js`
+**Verified on all 14 bundles** by `build/harnesses/test_translator_discover.js`
 (the table was written before `289a5d50`, which passes too: class `BMn`, offset
 `n1gi_1`):
 
 | build | class | append | finalize | evict | offset | count | ptr |
 |---|---|---|---|---|---|---|---|
+| ee3e6f05 | `$Dn` | `_Dn` | `oDn` | `h1gw` | `y1gv_1` | `w1gv_1` | `x1gv_1` |
 | 6a85fbcf | `BNn` | `$Nn` | `yNn` | `r1gi` | `l1gi_1` | `j1gi_1` | `k1gi_1` |
 | 8f7f4827, 7f05e212 | `tRn` | `MAn` | `OAn` | `w1fv` | `q1fv_1` | `o1fv_1` | `p1fv_1` |
 | f1de53fa | `QAn` | `OAn` | `NAn` | `w1fv` | `q1fv_1` | `o1fv_1` | `p1fv_1` |

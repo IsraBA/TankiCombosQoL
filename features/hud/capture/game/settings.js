@@ -1,6 +1,6 @@
 // features/hud/capture/game/settings.js  [MAIN world]
 
-// לוכד את BattleSettings (הפריסה, קנה המידה) ואת שירות ה-HUD (הפקטור החי).
+// לוכד את BattleSettings, GameSettings (אימוג'ים) ואת שירות ה-HUD.
 (function () {
   "use strict";
 
@@ -10,9 +10,8 @@
 
   I.battleSettings = null;
   I.settingsFields = null;   // שם סמנטי -> שדה minified, מה-toString
+  I.gameSettings = null;
   I.hudService = null;
-
-  const SETTINGS_MARKER = '"BattleSettings(';
 
   // "BattleSettings(isCenteredLayout="+this.ssi_1+", ..." -> {isCenteredLayout: "ssi_1"}
   function fieldMap(o) {
@@ -24,14 +23,17 @@
     return map;
   }
 
-  function looksLikeSettings(o) {
+  // data class לפי השם שה-toString שלה פותח בו
+  const isData = (name) => (o) => {
     if (!o || typeof o !== "object") return false;
     try {
-      return String(Object.getPrototypeOf(o).toString).indexOf(SETTINGS_MARKER) !== -1;
+      return String(Object.getPrototypeOf(o).toString).indexOf('"' + name + "(") !== -1;
     } catch (e) {
       return false;
     }
-  }
+  };
+  const looksLikeSettings = isData("BattleSettings");
+  const looksLikeGameSettings = isData("GameSettings");
 
   function looksLikeService(o) {
     if (!o || typeof o !== "object") return false;
@@ -47,6 +49,11 @@
     I.emit("settings", o);
   }
 
+  function onGameSettings(o) {
+    I.gameSettings = o;
+    I.emit("settings", o);
+  }
+
   function onService(o) {
     I.hudService = o;
     NS.debug.serviceCaptures++;
@@ -56,7 +63,11 @@
   // בודק -> השדה שחומש עבורו; שם חדש מהגילוי מחליף את הקודם
   const armedAs = new Map();
   function arm() {
-    for (const [prop, check, fn] of [[N.settingsTrap, looksLikeSettings, onSettings], [N.serviceTrap, looksLikeService, onService]]) {
+    for (const [prop, check, fn] of [
+      [N.settingsTrap, looksLikeSettings, onSettings],
+      [N.gameSettingsTrap, looksLikeGameSettings, onGameSettings],
+      [N.serviceTrap, looksLikeService, onService],
+    ]) {
       const was = armedAs.get(check);
       if (!prop || was === prop) continue;
       // שם קודם (מטמון ישן) שייך בבילד הזה למחלקה זרה
@@ -97,10 +108,17 @@
     return !!s[f.showButtonLabels];
   };
 
+  // האם יש סלוט אימוג'י בשורה; null לפני הלכידה, או בבילד בלי ההגדרה
+  I.showEmoji = function () {
+    const f = I.gameSettings && fieldMap(I.gameSettings).showEmoji;
+    return f ? !!I.gameSettings[f] : null;
+  };
+
   I.state = function () {
     return {
       layout: I.layout(),
       showButtonLabels: I.showButtonLabels(),
+      showEmoji: I.showEmoji(),
       uiSize: I.uiSize(),
       scale: I.uiScale(),
       inBattle: !!I.container,

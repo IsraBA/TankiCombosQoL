@@ -7,7 +7,7 @@
   window.TankiQoL = window.TankiQoL || {};
 
   // **להעלות בכל שינוי בפלט של discover()**, עם V ב-compose.js
-  const CACHE_VERSION = 15;
+  const CACHE_VERSION = 17;
   // ושל navigation() בנפרד
   const NAV_VERSION = 1;
 
@@ -88,9 +88,14 @@
       return recipes;
     },
 
-    // המתכונים של פריסה אחת; {} כשהגילוי עוד לא חזר
+    // המתכונים של פריסה, לפי הגדרת האימוג'ים; {} לפני הגילוי
     forLayout(layout) {
-      return (recipes && recipes.layouts && recipes.layouts[layout]) || {};
+      const all = (recipes && recipes.layouts && recipes.layouts[layout]) || {};
+      const s = window.TankiQoL.HudBridge ? window.TankiQoL.HudBridge.getState() : null;
+      if (!s || s.showEmoji !== false) return all;
+      const out = {};
+      for (const id of Object.keys(all)) out[id] = all[id].noEmoji || all[id];
+      return out;
     },
 
     // כתובת מלאה של נכס מהמשחק, או null

@@ -59,6 +59,17 @@ const LIVE = {
     8365028: "energyBar", 9102075: "status" },
 };
 
+// מ-ee3e6f05: סלוט אימוג'י אחרון בשורה, והשורה הימנית זזה מרווח אחד שמאלה.
+// מחזיר את הפריסות בלי שני אלה, להשוואה לבילד הישן ביותר
+const EMOJI_ICON = "emojiCooldownHudElementEnabled";
+function withoutEmoji(layouts) {
+  const out = JSON.parse(JSON.stringify(layouts));
+  out.default.grenades = out.default.grenades.noEmoji;
+  out.centered.supplies = out.centered.supplies.noEmoji;
+  out.default.supplies.x.off += 6;
+  return out;
+}
+
 const bundles = fs.readdirSync(RESEARCH).filter((f) => /^main\.\w+\.js$/.test(f))
   .sort((a, b) => fs.statSync(path.join(RESEARCH, a)).mtimeMs - fs.statSync(path.join(RESEARCH, b)).mtimeMs);
 ok("there are bundles to test against", bundles.length >= 2);
@@ -106,9 +117,23 @@ for (const b of bundles) {
 
   ok("every canvas element's geometry came out of the bundle",
     ELEMENTS.every((id) => (got.covered || []).includes(id)));
-  const layouts = JSON.stringify(got.layouts);
+  const hasEmoji = src.includes('"emojiCooldownElement"');
+  const row = (l, id) => (got.layouts[l] || {})[id] || { parts: [] };
+  const rows = [row("default", "grenades"), row("centered", "supplies")];
+  ok("the chat's emoji pass is found exactly where there is one", !!got.game.chatEmoji === hasEmoji);
+  if (hasEmoji) {
+    ok("the emoji slot is the last slot of the row in both layouts", rows.every((r) =>
+      r.parts.filter((p) => p.kind === "slot").map((p) => p.icon).pop() === EMOJI_ICON));
+    ok("…with its icon found", !!(got.assets || {})[EMOJI_ICON]);
+    ok("…and a second recipe for a player who turned emojis off", rows.every((r) => !!r.noEmoji));
+    ok("…while the right row keeps its width, a gap further from the edge",
+      row("default", "supplies").w === 294 && row("default", "supplies").x.off === -76);
+  } else {
+    ok("no emoji slot in a build that has none", rows.every((r) => !r.noEmoji));
+  }
+  const layouts = JSON.stringify(hasEmoji && rows.every((r) => r.noEmoji) ? withoutEmoji(got.layouts) : got.layouts);
   if (!reference) reference = layouts;
-  ok("…the same geometry as the oldest bundle (the HUD has not moved)", layouts === reference);
+  ok("…the same geometry as the oldest bundle (the rest of the HUD has not moved)", layouts === reference);
 
 }
 

@@ -200,6 +200,12 @@ calls.length = 0;
 gl.useProgram(other);
 gl.drawElements();
 ok("…and its draws are not touched", calls.length === 0);
+// תמונות האימוג'י: תוכנית משותפת, ולכן רק בזמן שהצ'אט מצויר
+main.window.__HUD.internals.chatDrawing = true;
+gl.drawElements();
+ok("…unless the chat is drawing with it: an emoji image takes the chat's opacity",
+  calls.length === 1 && calls[0][0] === "alpha" && calls[0][1] === 0.3);
+main.window.__HUD.internals.chatDrawing = false;
 
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nall checks passed");
 process.exit(failures ? 1 : 0);

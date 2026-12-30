@@ -225,6 +225,23 @@ ok("…and so do boxes anchored to different edges",
   LY.union(a, Object.assign({}, b, { x: { op: "right", off: 0 } })) === null);
 ok("a union with nothing is the box itself", LY.union(a, null) === a && LY.union(null, b) === b);
 
+// ---- המתכון לפי הגדרת האימוג'ים של השחקן ----
+
+let publish = null, state = {};
+Q.Bundle = { register(job) { if (job.name === "hudRecipes") publish = job.publish; } };
+Q.HudBridge = { getState: () => state };
+ctx.addEventListener = () => {};
+vm.runInContext(fs.readFileSync(path.join(EXT, "features/hud/discovery/detect.js"), "utf8"), ctx);
+ok("no recipes before discovery", Object.keys(Q.HudRecipes.forLayout("default")).length === 0);
+publish({ layouts: { default: { radar: { w: 1 }, grenades: { w: 5, noEmoji: { w: 4 } } } } });
+const wOf = (id) => Q.HudRecipes.forLayout("default")[id].w;
+ok("until the game says otherwise the emoji slot is drawn, as the game's default is on", wOf("grenades") === 5);
+state = { showEmoji: true };
+ok("…and with the setting on", wOf("grenades") === 5);
+state = { showEmoji: false };
+ok("with emojis off the row is the one without the slot", wOf("grenades") === 4);
+ok("…and every other element is untouched", wOf("radar") === 1);
+
 // ---- undo ----
 
 const h = Q.HudHistory.create();

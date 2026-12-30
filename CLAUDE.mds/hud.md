@@ -47,6 +47,7 @@ features/hud/
 │   ├── push.js               #   I.pushed: the effects rows off the bars' live box
 │   ├── transform.js          #   the single render hook: offset, scale, opacity
 │   ├── chat_alpha.js         #   the chat's opacity, as a uniform in its own shaders
+│   ├── chat_emoji.js         #   the chat's emoji images follow its position
 │   └── navigate.js           #   I.openControls: the game's two actions to Settings → Controls
 ├── dom/                      [ISOLATED] the HUD elements the game draws in HTML
 │   ├── catalog.js            #   what each one is: the selectors, shared by battle and ghost
@@ -190,7 +191,7 @@ until a battle setting changes or the page is reloaded.
 | the HUD root: two adjacent wrappers `f(t){this.C.<nodeAdd>(t)}`, `g(t){this.C.<nodeRemove>(t)}` | `rootAdd`, `rootRemove`, `rootContainer`, `rootTrap` (last ctor field) |
 | `"LayoutSizeHudMessage(view="+…this.V` — the commonest method called with `x.V` first | `layout` |
 | the commonest `f(t){t.<rootAdd>(this.…` | `statusAdd` |
-| `BattleSettings(` — toString order equals ctor order (the advisor's check) | `settingsTrap` |
+| `BattleSettings(` / `GameSettings(` — toString order equals ctor order (the advisor's check) | `settingsTrap` / `gameSettingsTrap` |
 
 **Offsets (`roles.js`)** — every `.<rootAdd>(` site, classified by
 source-level names that minification keeps (lateinit property names and data
@@ -210,7 +211,7 @@ three tank components were lateinit, so their property names sat in the bundle
 as strings (`vj("healthHudComponent")`), and that was the rule. `6a85fbcf`
 (Oct 2026) made them nullable (`var i=this.F;null==i||i.m(…)`), the strings
 vanished, and the bars and effects lost their roles without a single error.
-The injection order in the controller survived the change and holds on all 13
+The injection order in the controller survived the change and holds on all 14
 builds. The kill log, radar, chat and overdrive rules still hang on lateinit
 names, and so does the kill log's geometry (`getActionLogAreaInWindowCoordinates`,
 `killlog.js`); if one of them goes the same way, look for a `callableName`, an
@@ -218,8 +219,9 @@ enum name or a data-class string in the same method before reaching for code
 shape.
 
 **Verified** by `build/harnesses/test_hud_builds.js` on every bundle in
-`research/` (13 builds, Apr–Nov 2026): all names found, one add site per element
-and five for the status, and the same geometry in all of them. Two builds are
+`research/` (14 builds, Apr–Dec 2026): all names found, one add site per element
+and five for the status, and the same geometry in all of them but for the slot
+rows of `ee3e6f05` (the emoji slot, below). Two builds are
 also checked against live measurements — `7f05e212` (the developer's battle)
 and `f1de53fa` (the POC log) — to the offset. When a new build breaks it,
 the harness names what is missing; add the bundle to `research/` and run it.
@@ -254,7 +256,7 @@ it always travels with the group it visually belongs to.
 | `killLog` | the kill feed | same |
 | `radar` | top left | bottom, right of centre |
 | `supplies` | the supply slots (right) | the whole bottom row |
-| `grenades` | augments + grenade + nuclear (left) | — merged into `supplies` |
+| `grenades` | augments + grenade + nuclear + emoji (left) | — merged into `supplies` |
 | `overdrive` | bottom left | bottom, left of the row |
 | `bars` | health + energy, bottom centre | **on the tank — scale and opacity only** |
 | `effects` | the active-effect icons, one row above the bars | **on the tank, two rows, pushed by the bars** |
@@ -444,7 +446,8 @@ operations, and both are anchor-relative, so neither needs to know the screen:
   the ring joins the single supply row instead.
 
 The slot rows come out of the game's own counting: slot 44×44, gap 6, the left
-row's origin 162, the right row `view.w − 70 − width`.
+row's origin 162, the right row `view.w − 70 − width` — and since `ee3e6f05`
+`view.w − 70 − 6 − width`: the game now counts a gap after the last slot too.
 
 **Which slots, and in what order, is read too** (`supplySlots`). The row is built
 by iterating a constant list (`Nut.u11p_1`: `NUCLEAR, FIRST_AID, DOUBLE_ARMOR,
@@ -459,6 +462,14 @@ carries a category (`COMMON / NUCLEAR / GRENADE / DEVICE / FLAG`). Then:
   building it the game hides the augments in this layout
   (`d11r(WEAPON_DEVICE, !centered)`), so the row is eight wide: nuclear, the six
   supplies, grenade — which is what the game shows.
+- **the emoji slot** (`emojiCooldownElement`, since `ee3e6f05`, Dec 2026) is not
+  in that map: it is a separate child of the row, placed last — after the
+  augments on the left in the default layout, after the grenade in the centered
+  one, which makes that row nine wide. It exists only while the player's
+  `GameSettings.showEmoji` is on, so a row that has it carries a second recipe,
+  `noEmoji`; MAIN traps `GameSettings`, reports `showEmoji` in `hudState`, and
+  `HudRecipes.forLayout` picks. Unknown (`null`) counts as on, the game's own
+  default.
 - **the nuclear ring** in the centered layout: its literal (`centre − 162`) is
   only a starting value. The row sends it the nuclear slot's x, minus half the
   screen, plus 10 (`Yet(m)` → `sot.v124`), and the ring adds its own half-size
@@ -476,6 +487,39 @@ C("NAME",n,category)` gives the name and the category.
 slider curve (0→0.75, 50→1, 100→1.5) and `battleUISize` comes from the trapped
 `BattleSettings`. Verified: 13.5758/16 = 0.84849 against a measured 0.8484875.
 
+### What a failed discovery looks like
+
+`ee3e6f05` broke three anchors at once — an extra constructor argument, a
+changed gap count, and two assignments inside the chat's `switch` — and
+`supplyRows` and `chat` returned nothing. The editor then fell back to the
+player's last measurement: two big empty frames over everything else, with no
+error. The measurement was wrong as well: a hidden emoji slot is never placed,
+stays at `(0, 0)`, and stretched the grenade group's box to the corner.
+`groupBox` now skips a hidden member still at the origin. **Empty frames in the
+editor mean a recipe is missing** — add the bundle to `research/` and run
+`test_hud_builds.js`.
+
+### The emoji images in the chat
+
+Since `ee3e6f05` a player's emoji can appear as a chat line. The chat's painter
+draws the images in a third pass that takes only the *scale* from the pixel
+rect: x is the node's logical x, y is a fraction field (`.65`) times the screen
+height, and the alpha is a literal 1. Left alone, a moved chat leaves them behind.
+
+`chat_emoji.js` wraps the painter's draw. While it runs, and only when the chat
+has a preference, the node answers with the *transformed* rect: its x is the
+rect's left edge, and the fraction is set to the rect's bottom edge (the node is
+bottom-anchored, so the two are the same point in the game's own layout).
+Everything is put back when the draw ends. `chat_alpha.js` sets the image
+shader's `alpha` during the same draw — that program is shared with the emoji
+wheel, but every user of it sets `alpha` before drawing.
+
+The three names (`{draw, owner, bottom}`) come from `P.chatEmoji` (`texts.js`)
+and travel in `hudGame` beside `names`, not inside it: they are `null` in a build
+without emojis, and `I.N` must be complete. `test_hud_capture.js` runs the
+game's own pass, cut out of the newest bundle, against the hook. Not yet seen in
+a live battle.
+
 ### Coverage, honestly
 
 | element | geometry from | against the live measurement |
@@ -485,10 +529,10 @@ slider curve (0→0.75, 50→1, 100→1.5) and `battleUISize` comes from the tra
 | effects | **the bundle** — 30px cells at a 37px pitch (`lNt`); default one row 54 above the bars' bottom line, centered one row 54 above the tank point and one 8 below. How many icons is game state; the editor draws one row of five, in the centered layout the one below the tank where the supply effects are, 3px further from the bars than the game's 8 so it reads as separate (editor only) — the row above is pushed in battle by the same rule but not drawn | — |
 | overdrive | **the bundle** — the two `fP` literals plus the glow factor | exact: `48, 766, 132×132` |
 | grenades | **the bundle** — nuclear ring ∪ left slot row | exact: `129, 781, 227×110` |
-| supplies | **the bundle** — right slot row, six slots | x, width and top edge exact |
+| supplies | **the bundle** — right slot row, six slots | x, width and top edge exact (on `7f05e212`; the 6px shift of `ee3e6f05` is from the code only) |
 | chat | **the bundle** — 480×184, and the only element whose offset is a *fraction* of the screen (`18/1920` across, bottom edge at `.65`) rather than a constant. The axis ops in `layout.js` take an optional `frac` for it. Joined by the HTML input line under it. Its opacity goes through `chat_alpha.js` (see the catalogue) | — |
 | status | **the bundle, one text width excepted.** The timer is centred at `y = 16` in a `24` font; each score plate is the `62×24` image (the `100×24` one beside it is shown only in CTF) twelve pixels from the timer. The timer's own width is text (`"00:00"`), so it is taken as five glyphs of the font height — `268×24` in all: plate, timer, plate, one row. The `200×20` rect under the timer is a hit area, never drawn, and is not in the box | — |
-| kill log | **the bundle** (`killlog.js`). Its layout asks a lambda for its area in *window* coordinates (the lateinit `getActionLogAreaInWindowCoordinates`); the DESKTOP battle config hands it a helper that returns fixed fractions of the window — **x .7–.98, y .2–.5**, the same in all 13 builds (the MOBILE helper has its own). The node is that area divided by the UI scale and right-aligned to it, on `ey` anchored `(1, 0)`, so in pixels it is exactly the area at any scale: the recipe carries the size as `wf/hf`, a fraction of the screen over the scale. The rows are right-aligned text inside it, so its left 40% is never drawn: `inset: {left: .4}` in the catalogue, applied by `HudElements.visibleBox` | exact: logical box and pixel rect (`1304.8, 183.2, 521.92×274.8`) |
+| kill log | **the bundle** (`killlog.js`). Its layout asks a lambda for its area in *window* coordinates (the lateinit `getActionLogAreaInWindowCoordinates`); the DESKTOP battle config hands it a helper that returns fixed fractions of the window — **x .7–.98, y .2–.5**, the same in all 14 builds (the MOBILE helper has its own). The node is that area divided by the UI scale and right-aligned to it, on `ey` anchored `(1, 0)`, so in pixels it is exactly the area at any scale: the recipe carries the size as `wf/hf`, a fraction of the screen over the scale. The rows are right-aligned text inside it, so its left 40% is never drawn: `inset: {left: .4}` in the catalogue, applied by `HudElements.visibleBox` | exact: logical box and pixel rect (`1304.8, 183.2, 521.92×274.8`) |
 
 Two traps, both of which shipped wrong once and are worth remembering:
 
@@ -724,7 +768,7 @@ was (the garage, for the popup). We send exactly those two, with `CONTROL`.
 
 The output is not class names but **export-table entries**: for each of the
 five, its key in its module's `t.$_$` table and the **head** of its source (the
-whole function, up to 120 characters). All 13 builds, ~40 ms.
+whole function, up to 120 characters). All 14 builds, ~40 ms.
 
 **MAIN takes the functions from the module tables.** They are module-scoped:
 nothing reachable from the page holds them until the game itself navigates
@@ -843,14 +887,14 @@ default is deleted rather than stored.
 | dir | action | payload | meaning |
 |---|---|---|---|
 | `i2m` | `hudSettings` | `{layouts}` | the preferences; sent on load and on every change |
-| `i2m` | `hudGame` | `{names, offsets}` | this build's names and add-site table, from `discovery/detect.js`; sent again on `ready` |
+| `i2m` | `hudGame` | `{names, offsets, chatEmoji}` | this build's names, add-site table and chat emoji pass, from `discovery/detect.js`; sent again on `ready` |
 | `i2m` | `hudStateRequest` | — | ask for the current state |
 | `i2m` | `hudPivots` | `{pivots}` | the pivot of every element that has a recipe, per layout, in screen fractions |
 | `i2m` | `hudMeasureRequest` | `{id}` | measure now (the editor opened during a battle) |
 | `i2m` | `hudNav` | `{store, goTo, screen, select, category, control}` | the way to Settings → Controls, from `discovery/detect.js`; sent again on `ready` |
 | `i2m` | `hudControlsRequest` | `{id}` | open Settings → Controls (the news popup's button) |
 | `m2i` | `ready` | — | MAIN's listeners are up; ISOLATED re-sends the game names, the navigation, the pivots and the settings |
-| `m2i` | `hudState` | `{layout, showButtonLabels, uiSize, scale, inBattle, rootFontPx, dpr}` | pushed on change, polled once a second |
+| `m2i` | `hudState` | `{layout, showButtonLabels, showEmoji, uiSize, scale, inBattle, rootFontPx, dpr}` | pushed on change, polled once a second |
 | `m2i` | `hudMeasure` | a measurement record | pushed after a battle lays the HUD out |
 | `m2i` | `hudMeasureResult` | `{id, ok, record}` | reply |
 | `m2i` | `hudControlsResult` | `{id, ok, error}` | reply; none for a request dropped after waiting 10 s for discovery |

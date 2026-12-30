@@ -134,7 +134,8 @@
       reload();
       document.addEventListener("keydown", onKey, true);
       view.watch();
-      unsubState = Q.HudBridge.onState((s) => { if (s.layout && s.layout !== layout) reload(); });
+      // הגדרה אחרת (גודל, אימוג'ים) משנה רק מלבנים
+      unsubState = Q.HudBridge.onState((s) => { if (s.layout && s.layout !== layout) reload(); else rebase(); });
       // גילוי מאוחר מעדכן מלבנים בלי למחוק עריכה
       if (Q.HudRecipes && !watchingRecipes) {
         watchingRecipes = true;

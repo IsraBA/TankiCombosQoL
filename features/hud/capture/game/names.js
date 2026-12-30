@@ -41,6 +41,7 @@
     layout: null,            // node.<layout>(view, screen) — הפריסה
 
     settingsTrap: null,      // BattleSettings: השדה האחרון (autoSupply)
+    gameSettingsTrap: null,  // GameSettings: השדה האחרון (mobilePadding)
     serviceTrap: null,       // battleHudService: השדה האחרון
     serviceScale: null,      // הפקטור הנוכחי של BATTLE_UI_SCALE
     serviceMethods: null,    // [set, get, strategyOf]
@@ -63,6 +64,9 @@
   // offset של הפריים שהוסיף את הצומת -> תפקיד
   I.offsets = {};
 
+  // {draw, owner, bottom}: ציור האימוג'ים בצ'אט; null בבילד בלעדיהם
+  I.chatEmoji = null;
+
   // שם תקין: מחרוזת, או רשימת מחרוזות באורך הנכון
   const valid = (k, v) => (LISTS[k]
     ? Array.isArray(v) && v.length === LISTS[k] && v.every((x) => typeof x === "string" && x)
@@ -77,6 +81,7 @@
       NS.debug.names = "bundle";
     }
     if (game.offsets && typeof game.offsets === "object") I.offsets = Object.assign({}, game.offsets);
+    if ("chatEmoji" in game) I.chatEmoji = game.chatEmoji;
     I.emit("game");
   };
 })();

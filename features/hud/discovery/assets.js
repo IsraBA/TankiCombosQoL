@@ -17,7 +17,7 @@
   ];
   // שמות בלי כפילות; השורה השנייה לרכיבי ה-HTML
   const UNIQUE = ["hudSupplyBackground", "supplyKeyLabelBackground", "nuclear",
-    "fullScreenSmall", "icPause", "icTabStatistic", "experience"];
+    "fullScreenSmall", "icPause", "icTabStatistic", "experience", "emojiCooldownHudElementEnabled"];
   // מרקם בשם: new C("whiteGrenadeSupply",20,<מודול הנכס>)
   const TEXTURES = { grenade: "whiteGrenadeSupply" };
   // דרגת השלד של פרטי המשתמש: לג'נד, לא השחקן

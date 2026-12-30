@@ -11,7 +11,7 @@
   const pending = new Map();
   let nextId = 1;
   let lastSettings = null, lastRecipes = null;
-  let state = { layout: null, showButtonLabels: null, uiSize: null, scale: null, inBattle: false, rootFontPx: null, dpr: 1 };
+  let state = { layout: null, showButtonLabels: null, showEmoji: null, uiSize: null, scale: null, inBattle: false, rootFontPx: null, dpr: 1 };
 
   function send(action, payload) {
     window.postMessage({ __hud: true, dir: "i2m", action, payload: payload || {} }, "*");

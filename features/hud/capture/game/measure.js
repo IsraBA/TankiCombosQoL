@@ -15,6 +15,8 @@
   I.groupBox = function (members) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const m of members) {
+      // חבר מוסתר שהמשחק לא הציב נשאר בראשית (סלוט אימוג'י כבוי)
+      if (!m[N.visible]() && !m[N.x]() && !m[N.y]()) continue;
       m[N.traverse]((c) => {
         if (typeof c[N.x] !== "function") return;
         if (c !== m && !c[N.visible]()) return;

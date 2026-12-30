@@ -20,6 +20,7 @@ const FILES = [
   "features/hud/apply/game/overrides.js",
   "features/hud/apply/game/push.js",
   "features/hud/apply/game/transform.js",
+  "features/hud/apply/game/chat_emoji.js",
   "features/hud/bridge/game/bridge_main.js",
 ];
 
@@ -79,6 +80,9 @@ globalThis.SceneNode=SceneNode; globalThis.DisplayNode=DisplayNode; globalThis.S
 globalThis.Rect=Rect; globalThis.Strategy=Strategy; globalThis.HudRoot=HudRoot;
 function BattleSettings(centered,size){ this.centered_1=centered; this.size_1=size; this.@settingsTrap@=true; }
 BattleSettings.prototype.toString=function(){ return "BattleSettings(showAimHelperDot="+this.x+", isCenteredLayout="+this.centered_1+", battleUISize="+this.size_1+", autoSupply="+this.@settingsTrap@+")"; };
+function GameSettings(emoji){ this.emoji_1=emoji; this.@gameSettingsTrap@=null; }
+GameSettings.prototype.toString=function(){ return "GameSettings(showDropZones="+this.x+", showEmoji="+this.emoji_1+", mobilePadding="+this.@gameSettingsTrap@+")"; };
+globalThis.GameSettings=GameSettings;
 function HudService(s){ this.@serviceScale@=s; this.@serviceTrap@=1; }
 HudService.prototype.@serviceMethods.0@=function(v){this.@serviceScale@=v}; HudService.prototype.@serviceMethods.1@=function(){return this.@serviceScale@};
 HudService.prototype.@serviceMethods.2@=function(){ return globalThis.STRATEGY; };
@@ -87,7 +91,7 @@ globalThis.BattleSettings=BattleSettings; globalThis.HudService=HudService;
 
 // שורה אחת בדיוק: כל פונקציה מקבלת עמודה משלה, כמו פונקציות בבאנדל
 const ADDERS =
-  "globalThis.ADD={status:function(h,n){h.@rootAdd@(n)},killLog:function(h,n){h.@rootAdd@(n)},radar:function(h,n){h.@rootAdd@(n)},overdrive:function(h,n){h.@rootAdd@(n)},supplyRow:function(h,n){h.@rootAdd@(n)},hp:function(h,n){h.@rootAdd@(n)},fx:function(h,n){h.@rootAdd@(n)}};";
+  "globalThis.ADD={status:function(h,n){h.@rootAdd@(n)},killLog:function(h,n){h.@rootAdd@(n)},radar:function(h,n){h.@rootAdd@(n)},overdrive:function(h,n){h.@rootAdd@(n)},supplyRow:function(h,n){h.@rootAdd@(n)},hp:function(h,n){h.@rootAdd@(n)},fx:function(h,n){h.@rootAdd@(n)},chat:function(h,n){h.@rootAdd@(n)}};";
 
 // לתוסף אין שמות מראש: מה שהגילוי מוצא בבאנדל החדש ביותר
 const GAME = require("./game_names").hud();
@@ -185,6 +189,12 @@ ok("…along with the game's UI-scale slider", I.uiSize() === 50);
 vm.runInContext("globalThis.SETTINGS2 = new BattleSettings(true, 70);", ctx);
 ok("switching the layout in game is seen immediately", I.layout() === "centered");
 vm.runInContext("globalThis.SETTINGS3 = new BattleSettings(false, 50);", ctx);
+
+ok("whether the player shows emojis is unknown until the game says", I.showEmoji() === null);
+vm.runInContext("new GameSettings(false);", ctx);
+ok("…then read out of GameSettings", I.showEmoji() === false && I.state().showEmoji === false);
+vm.runInContext("new GameSettings(true);", ctx);
+ok("…and followed when it changes", I.showEmoji() === true);
 
 vm.runInContext("globalThis.SERVICE = new HudService(1.25);", ctx);
 ok("the hud service is captured too", I.uiScale() === 1.25);
@@ -393,6 +403,96 @@ I.markLayoutChanged();
 const rec2 = NS.measure();
 ok("a hidden child is left out of its element's box",
   rec2.groups.supplies.l[1] === 814 && rec2.groups.supplies.l[3] === 44);
+
+// סלוט אימוג'י כבוי: מוסתר, לא הוצב, וילדיו הנראים יושבים בראשית
+vm.runInContext(`
+globalThis.EMOJI = new DisplayNode(0,0,44,1); EMOJI._v = false; EMOJI.__addKid(new DisplayNode(0,0,44,44));
+ROW.__addKid(EMOJI);
+`, ctx, { filename: "emoji.js" });
+I.markLayoutChanged();
+const rec3 = NS.measure();
+ok("a hidden slot the game never placed does not stretch the group to the corner",
+  rec3.groups.grenades.l[0] === 162 && rec3.groups.grenades.l[1] === 814);
+ok("…and still belongs to the left group, for when it appears", I.groupOf(ctx.EMOJI) === "grenades");
+
+// ---- האימוג'ים בצ'אט: הקוד של המשחק עצמו, מהבאנדל, מול מנוע מזויף ----
+
+const CE = GAME.chatEmoji;
+ok("the newest build's chat emoji pass was found", !!CE && !!CE.draw && !!CE.owner && !!CE.bottom);
+const bundle = fs.readFileSync(path.join("c:/Users/User/Documents/programming/Tanki Extensions/research",
+  require("./game_names").newestBundle()), "utf8");
+// הפונקציה (t,n,i) שהמעבר יושב בה, מתחילתה ועד הסוגר שלה
+const passAt = bundle.indexOf("=t." + CE.owner + "." + N.x + "()-");
+const fnAt = bundle.lastIndexOf("function(t,n,i){", passAt);
+let end = bundle.indexOf("{", fnAt), depth = 0;
+do { depth += bundle[end] === "{" ? 1 : bundle[end] === "}" ? -1 : 0; end++; } while (depth);
+const PASS = bundle.slice(fnAt, end);
+const pick = (rx) => rx.exec(PASS)[1];
+const F = {
+  list: pick(/^function\(t,n,i\)\{if\(t\.[\w$]+\.([\w$]+)\.r\(\)\)/),
+  program: pick(/var r=t\.[\w$]+\.([\w$]+)\./),
+  height: pick(/=[\w$]+\(\)\.[\w$]+\.([\w$]+)\/t\./),
+  pad: pick(/\.[\w$]+\(\)\+t\.[\w$]+\.([\w$]+)\*u/),
+  dx: pick(/o\+h\.([\w$]+)\*u/),
+  row: pick(/23\*u\*h\.([\w$]+)/),
+};
+ctx.CASE = { PASS, F, CE, calls: [] };
+vm.runInContext(fill(`
+Object.defineProperty(Rect.prototype, CASE.F.height, { get() { return this._h; } });
+// כל שם חופשי בקוד המשחק: פונקציה שרושמת את הקריאה ומחזירה את מלבן העבודה
+const scratch = new Rect(0,0,1,1);
+const any = new Proxy({}, { get: () => scratch });
+const free = new Proxy({}, {
+  has: (_, k) => typeof k === "string",
+  get: (_, k) => (typeof k === "symbol" ? undefined : (...a) => { CASE.calls.push(a); return any; }),
+});
+const pass = new Function("free", "with(free){return (" + CASE.PASS + ")}")(free);
+const noop = new Proxy({}, { get: () => () => {} });
+const screenOf = new Proxy({}, { get: () => SCREEN });
+globalThis.CHAT = new DisplayNode(18, 433.5, 480, 184);
+const emoji = { [CASE.F.dx]: 100, [CASE.F.row]: 2 };
+CHAT[CASE.F.list] = { r: () => false, t: () => { let i = 0; return { u: () => i < 1, v: () => (i++, emoji) }; } };
+CHAT[CASE.F.program] = new Proxy({}, { get: () => () => ({}) });
+CHAT[CASE.F.pad] = 3;
+CHAT[CASE.CE.bottom] = .65;
+globalThis.PAINTER = { [CASE.CE.owner]: CHAT };
+Object.setPrototypeOf(PAINTER, { [CASE.CE.draw]() { globalThis.SEEN = __HUD.internals.chatDrawing; pass(this, noop, screenOf); } });
+CHAT.painter = PAINTER;
+`), ctx, { filename: "chat.js" });
+vm.runInContext("ADD.chat(HUD, CHAT);", ctx);
+I.applyGame({ offsets: Object.assign({}, I.offsets, { [I.topNodes[I.topNodes.length - 1].offset]: "chat" }), chatEmoji: CE });
+
+// איפה המשחק מצייר את התמונה: (x, y, גודל)
+function emojiAt() {
+  ctx.CASE.calls.length = 0;
+  ctx.PAINTER[CE.draw]();
+  const c = ctx.CASE.calls.find((a) => a.length === 5);
+  return { x: c[2], y: c[3], s: c[4] };
+}
+I.applySettings({ layouts: { default: { elements: {} } } });
+NS.groups();
+const home = emojiAt();
+near("with the chat untouched the emoji is where the game puts it (x)", home.x, 18 - 24 + 100);
+near("…(y)", home.y, 0.65 * 950 + 3 - 46, 1e-3);
+ok("…and nothing of ours is active", ctx.SEEN === false);
+
+const chatOv = { dx: 0.2, dy: -0.1, scale: 1.5, opacity: 0.4 };
+I.applySettings({ layouts: { default: { elements: { chat: chatOv } } } });
+env.tick();
+const px = draw(ctx.CHAT);
+const shifted = emojiAt();
+// מיקום יחסי לפינה השמאלית-תחתונה של הצ'אט, מוגדל כמו הצ'אט
+near("a moved and scaled chat takes the emoji along (x)", shifted.x - px.x, (home.x - 18) * 1.5);
+near("…(y)", shifted.y - (px.y + px.h), (home.y - 617.5) * 1.5, 1e-3);
+near("…at the chat's own scale", shifted.s, 24 * 1.5);
+ok("…and the draw is marked, so the image fades too", ctx.SEEN === true && I.chatDrawing === false);
+near("after the draw the node is the game's again (x)", ctx.CHAT[N.x](), 18);
+near("…and so is its height fraction", ctx.CHAT[CE.bottom], 0.65);
+I.applySettings({ layouts: { default: { elements: {} } } });
+env.tick();
+near("back at the default, back at the game's place", emojiAt().x, home.x);
+ctx.HUD[N.rootRemove](ctx.CHAT);
+I.markLayoutChanged();
 
 // ---- הגשר ----
 
